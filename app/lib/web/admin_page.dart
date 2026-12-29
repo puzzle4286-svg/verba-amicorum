@@ -21,6 +21,7 @@ const inactiveAfter = Duration(days: 14);
 
 class _AdminPageState extends State<AdminPage> {
   final _token = TextEditingController();
+  final _user = TextEditingController(text: 'admin');
   List<AdminMailbox>? _boxes;
   List<AdminInvite> _invites = const [];
   final _count = TextEditingController(text: '1');
@@ -33,9 +34,16 @@ class _AdminPageState extends State<AdminPage> {
   @override
   void dispose() {
     _token.dispose();
+    _user.dispose();
     _count.dispose();
     _days.dispose();
     super.dispose();
+  }
+
+  /// Loads the lists, and tells the browser this was a login so it can offer to save the token.
+  Future<void> _submit() async {
+    await _load();
+    TextInput.finishAutofillContext(shouldSave: _boxes != null);
   }
 
   Future<void> _load() async {
@@ -150,20 +158,36 @@ class _AdminPageState extends State<AdminPage> {
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        key: const Key('admin-token'),
-                        controller: _token,
-                        obscureText: true,
-                        onSubmitted: (_) => _load(),
-                        decoration: const InputDecoration(labelText: 'Admin token'),
+                // A login form, so a password manager (Bitwarden, the browser's) can fill the token.
+                AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        key: const Key('admin-user'),
+                        controller: _user,
+                        autofillHints: const [AutofillHints.username],
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(labelText: 'Username'),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    FilledButton(onPressed: _busy ? null : _load, child: Text(boxes == null ? 'Show' : 'Refresh')),
-                  ],
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              key: const Key('admin-token'),
+                              controller: _token,
+                              obscureText: true,
+                              autofillHints: const [AutofillHints.password],
+                              onSubmitted: (_) => _submit(),
+                              decoration: const InputDecoration(labelText: 'Admin token'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          FilledButton(onPressed: _busy ? null : _submit, child: Text(boxes == null ? 'Show' : 'Refresh')),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
