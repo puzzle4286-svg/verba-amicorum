@@ -138,6 +138,19 @@ npm run invite -- 5 --days 7    # five codes, valid 7 days
 The code is printed once; the server stores only a hash. It works exactly once and is then deleted.
 Send it to the person together with the server address. They paste both on the app's first screen.
 
+**Why strangers cannot make mailboxes.** Creating one needs a code that is in your database, unused and
+not expired. Codes only get there through `npm run invite`, which needs your Cloudflare login (Wrangler),
+so keep that login private. The code is 12 random characters (about 60 bits) and each visitor gets 5
+wrong tries a day, so guessing is hopeless. Publishing this repository changes nothing: no code or secret
+is in it, only the hashes in your own database count. Codes you made but have not handed out yet can be
+cancelled any time:
+
+```bash
+cd server && npx wrangler d1 execute postbox --remote --command "DELETE FROM invites"
+```
+
+Already-created mailboxes are not affected.
+
 ## What the server keeps
 
 Only what it needs, and nothing longer:
