@@ -1,3 +1,4 @@
+import 'dart:ui' as ui show AppExitResponse;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
@@ -24,6 +25,13 @@ Future<void> main() async {
     controller = AppController(FileStorage(), updater: Updater());
   }
   await controller.init();
+  // When the window is closed, tell the server about a changed look before quitting (a few seconds at most).
+  AppLifecycleListener(
+    onExitRequested: () async {
+      await controller.syncLook().timeout(const Duration(seconds: 4), onTimeout: () {});
+      return ui.AppExitResponse.exit;
+    },
+  );
   runApp(VerbaApp(controller: controller));
 }
 

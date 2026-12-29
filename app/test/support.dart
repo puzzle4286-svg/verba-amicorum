@@ -22,6 +22,9 @@ Future<Account> vectorAccount() async => Account(
 class FakeServer {
   int pending = 1;
   bool paused = false;
+
+  /// What the app last set as the sending page's look.
+  Map<String, dynamic>? style;
   bool openedToday = false;
   int weekCount = 1;
   int capacity = 7;
@@ -57,6 +60,10 @@ class FakeServer {
       ('GET', '/api/me/letters') => ok({'letters': opened}),
       ('POST', '/api/me/open') => _open(),
       ('POST', '/api/me/ack') => _ack(req),
+      ('POST', '/api/me/style') => () {
+        style = jsonDecode(req.body) as Map<String, dynamic>;
+        return ok({'ok': true});
+      }(),
       ('POST', '/api/me/pause') => () {
         paused = (jsonDecode(req.body) as Map)['paused'] as bool;
         return ok(_status);

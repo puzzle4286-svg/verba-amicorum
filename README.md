@@ -20,12 +20,15 @@ sender's browser ──encrypts──▶ Cloudflare Worker + D1 ◀──fetches
 - Encrypted in the browser (X25519 + AES-256-GCM) before it is sent. The server never sees the text.
 - Cloudflare Turnstile human check, per-visitor limits, and a weekly cap keep bots and spam out.
 - Shows how full the mailbox is this week, and asks you to come back next week when it is full.
+- Dressed in the recipient's look: the website uses the theme, accent colour, letter font and letter
+  background the owner picked in the app. Visitors can't change it.
 
 **For the owner (desktop app)**
 - One letter a day. Today's letter and the week's progress sit together on the home screen, with every
   past letter listed underneath, newest first.
 - Make the letters yours: 7 bundled fonts and 8 painted backgrounds (old paper, caramel paper, ocean,
-  green grass, sunset, midnight, blossom, slate).
+  green grass, sunset, midnight, blossom, slate). When you close the app, a changed look is sent to the
+  server so your sending page matches it.
 - Themes: Light / Dark / Black, Flat / Neon / Grayscale, 14 accent colours.
 - Pause the mailbox, get a new code and link (letters are kept), or reset it (every letter deleted).
 - Back up your key to restore the mailbox on another computer.
@@ -127,7 +130,8 @@ Letters are refused until the secret is set. Then deploy:
 npm run deploy
 ```
 
-It prints your URL, e.g. `https://verba-amicorum.<you>.workers.dev`.
+`npm run deploy` builds the sending website (a Flutter web app, `app/lib/web_main.dart`) into
+`server/public` first, so Flutter must be installed. It prints your URL, e.g. `https://verba-amicorum.<you>.workers.dev`.
 
 ### Give someone access (admin)
 
@@ -183,7 +187,7 @@ cd app && flutter run -d linux --dart-define=VERBA_SERVER=http://localhost:8787
 # a Dev app with an offline demo mailbox and sample letters (never touches real data)
 scripts/install-linux.sh dev
 
-# end-to-end: invite, website crypto, Worker, Dart app (needs `npm run dev` running)
+# end-to-end: invite, letter crypto, Worker, Dart app (needs `npm run dev` running)
 cd app && VERBA_E2E_SERVER=http://localhost:8787 flutter test test/e2e_test.dart
 ```
 
@@ -192,12 +196,12 @@ and `appVersion` in `app/lib/core/version.dart`, commit, then `git tag v0.3.0 &&
 `.github/workflows/release.yml` builds the Linux package and its checksum. Set the repository variable
 `VERBA_SERVER` to your Worker URL so the build points at your server.
 
-CI (`.github/workflows/ci.yml`) runs the server and app checks. `deploy-server.yml` is a manual deploy;
+CI (`.github/workflows/ci.yml`) runs the server and app checks and builds the website. `deploy-server.yml` is a manual deploy;
 it needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 ## Limits of this MVP
 
-- **The server serves the website's JavaScript.** Whoever controls it could serve a page that reads
+- **The server serves the website's code.** Whoever controls it could serve a page that reads
   letters before encryption. You run the server, so that's you.
 - **Metadata is visible to the server:** when letters arrive and open, counts, and (briefly, hashed) visitor
   addresses. Letter length is hidden (all letters are padded to the same size).
@@ -206,7 +210,8 @@ it needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
   if it happens. See `docs/PROTOCOL.md`.
 - **Opened letters exist only on the device that opened them.** Lose the device, lose them.
 - **The private key lives in a file** in the app's data folder (mode 600), not the OS keychain.
-- The sending website needs a browser with WebCrypto X25519 (Chrome 133+, Firefox 130+, Safari 17+).
+- The sending website is a Flutter web app, so it is a few MB to load. It loads no outside fonts, so an
+  emoji typed into the message box may show as an empty square on screen (the letter itself is fine).
 - No push notifications; the app checks on start, on focus, and every 5 minutes.
 - Updates are checked against the checksum published next to the release on GitHub, so they are as trustworthy as that repository.
 - Linux is the tested desktop platform; the app is Flutter, so Windows and macOS builds are possible but untested and have no self-update.

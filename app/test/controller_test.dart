@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:verba_amicorum/core/api.dart';
 import 'package:verba_amicorum/core/controller.dart';
 import 'package:verba_amicorum/core/storage.dart';
+import 'package:verba_amicorum/theme/app_theme.dart';
+import 'package:verba_amicorum/theme/letter_style.dart';
 
 import 'support.dart';
 
@@ -165,6 +167,46 @@ void main() {
     await c.init();
     expect(c.account!.id, 'changedelsewhere');
     expect(storage.data.account!.id, 'changedelsewhere');
+  });
+
+  test('a changed look is sent to the server once, and again only after another change', () async {
+    final server = FakeServer();
+    final c = AppController(MemoryStorage(), httpClient: server.client);
+    await c.createMailbox('verba-amicorum.test', inviteCode: goodInvite);
+    int styleCalls() => server.requests.where((r) => r.url.path == '/api/me/style').length;
+
+    await c.syncLook(); // first time: the server has never been told
+    expect(styleCalls(), 1);
+    expect(server.style, {'appearance': 'dark', 'accent': 'teal', 'font': 'gentium', 'bg': 'oldPaper'});
+
+    await c.syncLook(); // nothing changed
+    expect(styleCalls(), 1);
+
+    await c.updateSettings(c.settings.copyWith(
+      appearance: AppearanceMode.light,
+      accent: AccentPalette.rose,
+      letterFont: LetterFont.typewriter,
+      letterBg: LetterBg.ocean,
+    ));
+    expect(styleCalls(), 1, reason: 'sent when the app closes, not on every click');
+    await c.syncLook();
+    expect(styleCalls(), 2);
+    expect(server.style, {'appearance': 'light', 'accent': 'rose', 'font': 'typewriter', 'bg': 'ocean'});
+  });
+
+  test('a look that could not be sent is tried again at the next start', () async {
+    final server = FakeServer();
+    final storage = MemoryStorage();
+    final c = AppController(storage, httpClient: server.client);
+    await c.createMailbox('verba-amicorum.test', inviteCode: goodInvite);
+    await c.updateSettings(c.settings.copyWith(letterBg: LetterBg.slate));
+    expect(storage.data.sentLook, isNull);
+
+    final later = AppController(storage, httpClient: server.client);
+    await later.init();
+    await Future<void>.delayed(Duration.zero);
+    expect(server.style?['bg'], 'slate');
+    expect(storage.data.sentLook, contains('slate'));
   });
 
   test('formatCode groups a code for reading', () {

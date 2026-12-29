@@ -20,6 +20,7 @@ http.Client demoClient() => MockClient((req) async {
       'nextOpenAt': DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String(),
     },
     '/api/me/letters' => {'letters': <Object>[]},
+    '/api/me/style' => {'ok': true},
     _ => {'error': 'demo'},
   };
   return http.Response(jsonEncode(body), body.containsKey('error') ? 404 : 200, headers: {'content-type': 'application/json'});

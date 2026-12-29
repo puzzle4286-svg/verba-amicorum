@@ -146,6 +146,15 @@ class ApiClient {
     return body['id'] as String;
   }
 
+  /// Tells the server which look to show on your sending page.
+  Future<void> setStyle({
+    required String appearance,
+    required String accent,
+    required String font,
+    required String bg,
+  }) async =>
+      _send('POST', '/api/me/style', {'appearance': appearance, 'accent': accent, 'font': font, 'bg': bg});
+
   /// Tells the server these letters are saved on this device, so it can delete them.
   Future<void> ack(List<int> ids) async => _send('POST', '/api/me/ack', {'ids': ids});
 

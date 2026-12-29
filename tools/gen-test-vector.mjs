@@ -1,10 +1,10 @@
 // Regenerates app/test/fixtures/vector.json: a letter encrypted by the website's
-// code (server/public/crypto.js) for a throwaway key, so the Dart app can prove
+// code (server/test/crypto-reference.js) for a throwaway key, so the Dart app can prove
 // it decrypts what the browser produces.
 //   node tools/gen-test-vector.mjs
 import { generateKeyPairSync } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import { encryptLetter } from "../server/public/crypto.js";
+import { encryptLetter } from "../server/test/crypto-reference.js";
 
 const kp = generateKeyPairSync("x25519");
 const jwk = kp.privateKey.export({ format: "jwk" }); // d = private, x = public (base64url)

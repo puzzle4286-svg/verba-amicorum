@@ -1,6 +1,6 @@
 import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { b64urlDecode, b64urlEncode, encryptLetter } from "../public/crypto.js";
+import { b64urlDecode, b64urlEncode, encryptLetter } from "./crypto-reference.js";
 import { sha256Hex } from "../src/util";
 
 let ipCounter = 0;

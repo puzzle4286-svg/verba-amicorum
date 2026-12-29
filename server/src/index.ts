@@ -1,3 +1,4 @@
+import { parseStyle, readStyle } from "./style";
 import { HOUR, checkPost, clientKey, hit, prune, verifyTurnstile } from "./security";
 import { DAY, clampOffset, dayStartUtc, nextWeekStartUtc, weekIndex } from "./time";
 import {
@@ -40,10 +41,11 @@ interface Mailbox {
   week_idx: number;
   week_count: number;
   last_open_at: number;
+  style: string;
 }
 
 const MAILBOX_COLS =
-  "id, link_id, public_key, tz_offset, weekly_capacity, paused, week_idx, week_count, last_open_at";
+  "id, link_id, public_key, tz_offset, weekly_capacity, paused, week_idx, week_count, last_open_at, style";
 
 /** Letters received in the current week. The counter lives on the mailbox row. */
 const weekCount = (mb: Mailbox, now: number) =>
@@ -123,6 +125,7 @@ async function publicInfo(req: Request, env: Env, linkId: string, now: number) {
     count,
     capacity: mb.weekly_capacity,
     resetsAt: full ? resetsAt(mb, now) : null,
+    style: readStyle(mb.style),
     turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
   });
 }
@@ -271,6 +274,13 @@ async function setPaused(req: Request, env: Env, mb: Mailbox, now: number) {
   return status(env, { ...mb, paused: paused ? 1 : 0 }, now);
 }
 
+/** The owner's look for their sending page. Only whitelisted names are stored. */
+async function setStyle(req: Request, env: Env, mb: Mailbox) {
+  const style = parseStyle(await readJson(req));
+  await env.DB.prepare("UPDATE mailboxes SET style = ?1 WHERE id = ?2").bind(JSON.stringify(style), mb.id).run();
+  return json({ ok: true });
+}
+
 /** New code and link; the old one stops working at once. Letters are kept. */
 async function rotateLink(env: Env, mb: Mailbox) {
   const linkId = newId();
@@ -309,6 +319,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (pathname === "/api/me/letters" && method === "GET") return listOpened(env, await authenticate(req, env));
   if (pathname === "/api/me/ack" && method === "POST") return ack(req, env, await authenticate(req, env));
   if (pathname === "/api/me/pause" && method === "POST") return setPaused(req, env, await authenticate(req, env), now);
+  if (pathname === "/api/me/style" && method === "POST") return setStyle(req, env, await authenticate(req, env));
   if (pathname === "/api/me/rotate-link" && method === "POST") return rotateLink(env, await authenticate(req, env));
   if (pathname === "/api/me/reset" && method === "POST") return resetMailbox(env, await authenticate(req, env));
   throw new HttpError(404, "not_found");

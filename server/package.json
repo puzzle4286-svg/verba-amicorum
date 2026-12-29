@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply verba-amicorum --local && wrangler dev",
-    "deploy": "wrangler deploy",
+    "build:web": "bash scripts/build-web.sh",
+    "dev": "npm run build:web && wrangler d1 migrations apply verba-amicorum --local && wrangler dev",
+    "deploy": "npm run build:web && wrangler deploy",
     "invite": "node scripts/invite.mjs",
     "migrate:remote": "wrangler d1 migrations apply verba-amicorum --remote",
     "typecheck": "tsc --noEmit",

@@ -2,7 +2,7 @@
 //   node tools/send-letter.mjs <server> <code> <message> [name] [fakeClientIp]
 // Only works against a local `wrangler dev` started with Cloudflare's always-pass Turnstile test
 // keys (server/.dev.vars.example). fakeClientIp sets CF-Connecting-IP, which the real edge overwrites.
-import { encryptLetter } from "../server/public/crypto.js";
+import { encryptLetter } from "../server/test/crypto-reference.js";
 
 const [server, id, message, name = "", ip] = process.argv.slice(2);
 const headers = { "content-type": "application/json", ...(ip ? { "cf-connecting-ip": ip } : {}) };

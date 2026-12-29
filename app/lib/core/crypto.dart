@@ -28,6 +28,10 @@ class LetterContent {
 class LetterCrypto {
   LetterCrypto._();
 
+  static const maxMessage = 50;
+  static const maxName = 15;
+  static const plaintextBytes = 512;
+
   static final _x25519 = X25519();
   static final _gcm = AesGcm.with256bits();
   static final _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
@@ -51,6 +55,42 @@ class LetterCrypto {
       publicKey: (await data.extractPublicKey()).bytes,
     );
   }
+
+  /// Writes a letter for the owner of [recipientPublicKey] (what the sending website does).
+  /// Returns the wire format `{v, epk, n, ct}` from docs/PROTOCOL.md. Letters are padded to a
+  /// fixed size so the server learns nothing about their length.
+  static Future<Map<String, Object>> encrypt({
+    required List<int> recipientPublicKey,
+    required String message,
+    String name = '',
+  }) async {
+    final eph = await _x25519.newKeyPair();
+    final epk = (await eph.extractPublicKey()).bytes;
+    final shared = await _x25519.sharedSecretKey(
+      keyPair: eph,
+      remotePublicKey: SimplePublicKey(recipientPublicKey, type: KeyPairType.x25519),
+    );
+    final key = await _hkdf.deriveKey(
+      secretKey: shared,
+      nonce: [...epk, ...recipientPublicKey], // HKDF salt
+      info: utf8.encode(_info),
+    );
+    final plain = utf8.encode(jsonEncode({'m': _clean(message, maxMessage), 'n': _clean(name, maxName)}));
+    if (plain.length > plaintextBytes) throw const FormatException('letter too long');
+    final padded = List<int>.filled(plaintextBytes, 0x20)..setRange(0, plain.length, plain); // spaces; JSON ignores them
+    final box = await _gcm.encrypt(padded, secretKey: key);
+    return {
+      'v': 1,
+      'epk': b64Encode(epk),
+      'n': b64Encode(box.nonce),
+      'ct': b64Encode([...box.cipherText, ...box.mac.bytes]),
+    };
+  }
+
+  /// Control characters become spaces; cut to [max] characters (emoji count as one).
+  static String _clean(String s, int max) => String.fromCharCodes(
+    s.replaceAll(RegExp(r'[\u0000-\u001f\u007f]'), ' ').trim().runes.take(max),
+  );
 
   /// Throws if the letter was not made for [keys] or was tampered with.
   static Future<LetterContent> decrypt({

@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { encryptLetter } from "../public/crypto.js";
+import { encryptLetter } from "./crypto-reference.js";
+import dartLetter from "./fixtures/dart-letter.json";
 import { prune } from "../src/security";
 import {
   api,
@@ -92,6 +93,7 @@ describe("the sending website's view", () => {
       count: 0,
       capacity: 7,
       resetsAt: null,
+      style: { appearance: "dark", accent: "teal", font: "gentium", bg: "oldPaper" },
       turnstileSiteKey: "test-site-key",
     });
     await sendLetter(mb);
@@ -383,5 +385,51 @@ describe("keeping nothing we don't need", () => {
     await sendLetter(mb, "hi", "", "203.0.113.77");
     const rows = await db().prepare("SELECT key FROM rate_limits").all<{ key: string }>();
     expect(JSON.stringify(rows.results)).not.toContain("203.0.113.77");
+  });
+});
+
+describe("the owner's style", () => {
+  const look = { appearance: "light", accent: "rose", font: "typewriter", bg: "ocean" };
+
+  it("starts as the app defaults and shows what the owner sets on the sending page", async () => {
+    const { id, token } = await registerMailbox();
+    expect((await info(id)).style).toEqual({ appearance: "dark", accent: "teal", font: "gentium", bg: "oldPaper" });
+    expect((await post("/api/me/style", look, { token })).status).toBe(200);
+    expect((await info(id)).style).toEqual(look);
+  });
+
+  it("only accepts known names, and only from the owner", async () => {
+    const { id, token } = await registerMailbox();
+    for (const bad of [{ ...look, font: "Comic Sans" }, { ...look, bg: "<script>" }, { appearance: "dark" }, {}]) {
+      expect(await err(await post("/api/me/style", bad, { token }))).toBe("bad_style");
+    }
+    expect((await post("/api/me/style", look)).status).toBe(401);
+    expect((await info(id)).style.font).toBe("gentium");
+  });
+
+  it("keeps styles per mailbox", async () => {
+    const a = await registerMailbox();
+    const b = await registerMailbox();
+    await post("/api/me/style", look, { token: a.token });
+    expect((await info(b.id)).style.bg).toBe("oldPaper");
+  });
+});
+
+describe("letters written by the Flutter website", () => {
+  it("are accepted by the server and read by the browser-independent reference decryptor", async () => {
+    // test/fixtures/dart-letter.json: written by the Dart crypto code (app/test/crypto_test.dart).
+    const { privateKey, publicKey, message, name, letter } = dartLetter;
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      { kty: "OKP", crv: "X25519", d: privateKey, x: publicKey },
+      { name: "X25519" },
+      false,
+      ["deriveBits"],
+    );
+    expect(await decryptLetter({ privateKey: key, publicKey }, letter)).toEqual({ m: message, n: name });
+
+    const mb = await registerMailbox(0, publicKey);
+    const r = await post(`/api/m/${mb.id}/letters`, { ...letter, captcha: "good-token-dart" });
+    expect(r.status).toBe(201);
   });
 });

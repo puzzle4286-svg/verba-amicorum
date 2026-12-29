@@ -127,6 +127,10 @@ class AppSettings {
         letterBg: letterBg ?? this.letterBg,
       );
 
+  /// What the sending website shows: appearance, accent, letter font and background.
+  /// Compared with what the server was last told, to know when to send it again.
+  String get siteLook => '${appearance.name}|${accent.name}|${letterFont.name}|${letterBg.name}';
+
   Map<String, dynamic> toJson() => {
     'appearance': appearance.name,
     'accent': accent.name,
@@ -142,9 +146,13 @@ class StoredData {
     this.account,
     this.settings = const AppSettings(),
     this.letters = const [],
+    this.sentLook,
   });
 
   final Account? account;
+
+  /// The [AppSettings.siteLook] the server last accepted; null if it never has.
+  final String? sentLook;
   final AppSettings settings;
 
   /// Opened letters, newest first. They live only here.
@@ -191,6 +199,7 @@ class FileStorage implements Storage {
             ? null
             : Account.fromJson(j['account'] as Map<String, dynamic>),
         settings: AppSettings.fromJson(j['settings'] as Map<String, dynamic>?),
+        sentLook: j['sentLook'] as String?,
         letters: [
           for (final l in (j['letters'] as List<dynamic>? ?? const []))
             Letter.fromJson(l as Map<String, dynamic>),
@@ -215,6 +224,7 @@ class FileStorage implements Storage {
     await tmp.writeAsString(jsonEncode({
       'account': data.account?.toJson(),
       'settings': data.settings.toJson(),
+      'sentLook': data.sentLook,
       'letters': [for (final l in data.letters) l.toJson()],
     }));
     if (!Platform.isWindows) await Process.run('chmod', ['600', tmp.path]);

@@ -43,6 +43,9 @@ class AppController extends ChangeNotifier {
   final DateTime Function() _clock;
 
   Account? account;
+
+  /// The look the server was last told about (see [syncLook]).
+  String? _sentLook;
   AppSettings settings = const AppSettings();
   MailboxStatus? status;
 
@@ -61,6 +64,7 @@ class AppController extends ChangeNotifier {
     final data = await _storage.load();
     account = data.account;
     settings = data.settings;
+    _sentLook = data.sentLook;
     letters = [...data.letters]..sort((a, b) => b.openedAt.compareTo(a.openedAt));
     notifyListeners();
     final u = updater;
@@ -71,6 +75,28 @@ class AppController extends ChangeNotifier {
     if (account != null) {
       await refresh();
       _startPolling();
+      // Catches a change the server missed last time (offline, or closed too fast).
+      unawaited(syncLook());
+    }
+  }
+
+  /// Sends the theme, accent, letter font and background to the server when they changed since
+  /// the server last got them, so the sending website looks like this app. Quiet on failure:
+  /// it is tried again at the next start.
+  Future<void> syncLook() async {
+    final look = settings.siteLook;
+    if (account == null || look == _sentLook) return;
+    try {
+      await _api.setStyle(
+        appearance: settings.appearance.name,
+        accent: settings.accent.name,
+        font: settings.letterFont.name,
+        bg: settings.letterBg.name,
+      );
+      _sentLook = look;
+      await _persist();
+    } on Object {
+      // Not worth a message: the next start tries again.
     }
   }
 
@@ -132,7 +158,7 @@ class AppController extends ChangeNotifier {
   void clearError() => error = null;
 
   Future<void> _persist() =>
-      _storage.save(StoredData(account: account, settings: settings, letters: letters));
+      _storage.save(StoredData(account: account, settings: settings, letters: letters, sentLook: _sentLook));
 
   /// The letter opened today, if any.
   Letter? get today {
@@ -289,6 +315,7 @@ class AppController extends ChangeNotifier {
     account = null;
     status = null;
     letters = const [];
+    _sentLook = null;
     await _persist();
     notifyListeners();
   }

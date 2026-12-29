@@ -8,7 +8,7 @@
 
 ## Letter encryption (website → owner)
 
-Implemented in `server/public/crypto.js` (sender) and `app/lib/core/crypto.dart` (owner).
+Implemented in `app/lib/core/crypto.dart` (the sending website and the owner's app share it). `server/test/crypto-reference.js` is an independent WebCrypto implementation used only by tests, to prove both sides agree.
 
 1. Sender fetches the owner's public key `rpk` (32 bytes) from `GET /api/m/:id`.
 2. Sender makes an ephemeral X25519 key pair `(esk, epk)`; `shared = X25519(esk, rpk)`.
@@ -19,8 +19,9 @@ Implemented in `server/public/crypto.js` (sender) and `app/lib/core/crypto.dart`
 6. Sent: `{ "v": 1, "epk", "n" (nonce), "ct", "captcha" }`, the first four base64url without padding.
 
 The owner recomputes `shared = X25519(rsk, epk)` and reverses steps 3–5.
-`app/test/fixtures/vector.json` (made by `tools/gen-test-vector.mjs`) is a letter encrypted by
-the website code; the Dart tests must decrypt it.
+`app/test/fixtures/vector.json` (made by `tools/gen-test-vector.mjs`) is a letter encrypted by the
+independent JS reference; the Dart tests must decrypt it. `server/test/fixtures/dart-letter.json` is the
+other way round: a letter written by the Dart code, which the server tests must decrypt.
 
 ## API
 
@@ -30,13 +31,14 @@ The public `:id` is the **recipient code** in lower case without dashes (`abcdef
 | Call | Who | Result |
 |---|---|---|
 | `POST /api/mailboxes {publicKey, tzOffset, inviteCode}` | app | `201 {id, token}` (`id` is the code). The token is shown once; the server keeps only its SHA-256. `403 bad_invite_code`, `429`. |
-| `GET /api/m/:id` | website | `{publicKey, paused, full, count, capacity, resetsAt, turnstileSiteKey}` |
+| `GET /api/m/:id` | website | `{publicKey, paused, full, count, capacity, resetsAt, style, turnstileSiteKey}`. `style` is `{appearance, accent, font, bg}`: how the owner wants the page to look. |
 | `POST /api/m/:id/letters {v, epk, n, ct, captcha}` | website | `201`, or `409 mailbox_full {resetsAt}`, `423 mailbox_paused`, `403 bad_captcha`, `429 rate_limited`, `400 bad_letter`, `404` |
 | `GET /api/me` | app | `{id, paused, capacity, weekCount, pending, openedToday, nextOpenAt}` |
 | `POST /api/me/open` | app | `{letter}` (oldest unopened), or `429 already_opened_today`, `404 nothing_waiting` |
 | `GET /api/me/letters` | app | `{letters}`: opened letters the app has not confirmed yet (normally none or one) |
 | `POST /api/me/ack {ids}` | app | The app has saved these letters: the server deletes them |
 | `POST /api/me/pause {paused}` | app | status. While paused, senders get `423`. |
+| `POST /api/me/style {appearance, accent, font, bg}` | app | The look of your sending page. Only known names are accepted (`400 bad_style`). The app sends it when it closes, if it changed. |
 | `POST /api/me/rotate-link` | app | `{id}`: a new code. The old one stops working at once; letters are kept. |
 | `POST /api/me/reset` | app | `{id}`: every letter is deleted and the code changes. |
 
