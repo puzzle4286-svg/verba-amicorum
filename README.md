@@ -1,9 +1,9 @@
 # Postbox
 
-A private mailbox. You install the desktop app and get a **code** (and a link). Anyone with the code
-can leave you a short letter (50 characters, plus an optional 15-character name). Letters are encrypted
-in the sender's browser; only your app can read them. You open **one letter a day**, and a mailbox takes
-at most **7 letters a week**. After that it is full until Monday, and the website says so.
+A private mailbox. You install a desktop app and get a **code** (and a link). Anyone with the code can
+leave you a short letter, 50 characters plus an optional 15-character name. Letters are encrypted in the
+sender's browser, so only your app can read them. You open **one letter a day**, and a mailbox takes at
+most **7 letters a week**; after that it is full until Monday and the website says so.
 
 ```
 sender's browser ──encrypts──▶ Cloudflare Worker + D1 ◀──fetches── Flutter desktop app
@@ -11,22 +11,88 @@ sender's browser ──encrypts──▶ Cloudflare Worker + D1 ◀──fetches
                                 until you open it)                  your opened letters)
 ```
 
-| Folder | What |
-|---|---|
-| `server/` | Cloudflare Worker: the API and the sending website, one deploy. D1 database. |
-| `app/` | Flutter desktop app (Linux, Windows, macOS). |
-| `docs/PROTOCOL.md` | Encryption scheme, API, rules. Read this to trust it. |
-| `tools/` | Test-vector generator and a script that sends a letter like the website does. |
+## Features
 
-## How people use it
+**For people writing letters (website, no account)**
+- Type the recipient's code on the home page, or follow their link.
+- Encrypted in the browser (X25519 + AES-256-GCM) before it is sent. The server never sees the text.
+- Cloudflare Turnstile human check, per-visitor limits, and a weekly cap keep bots and spam out.
+- Shows how full the mailbox is this week, and asks you to come back next week when it is full.
 
-- **Guests** open the site, type the recipient's code (`ABCD-EFGH-JKMN`) or follow their link, pass a
-  human check, and write a letter. They can write to any number of mailboxes and send all 7 letters a
-  week to one. The page shows how full the mailbox is; when it is full they are told to come back next week.
-- **Owners** need a one-time invite code from you (the admin). One code, one mailbox. They can pause the
-  mailbox, get a **new code and link** (letters kept), or **reset** it (every letter deleted, new code).
+**For the owner (desktop app)**
+- One letter a day. Today's letter and the week's progress sit together on the home screen, with every
+  past letter listed underneath, newest first.
+- Make the letters yours: 7 bundled fonts and 8 painted backgrounds (old paper, caramel paper, ocean,
+  green grass, sunset, midnight, blossom, slate).
+- Themes: Light / Dark / Black, Flat / Neon / Grayscale, 14 accent colours.
+- Pause the mailbox, get a new code and link (letters are kept), or reset it (every letter deleted).
+- Back up your key to restore the mailbox on another computer.
+- **Export** all letters and settings to a CSV file.
+- **Updates** itself from GitHub Releases, keeping all your data.
+- Opened letters are stored only on your computer; the server deletes its copy once the app has saved it.
 
-## 1. Deploy the server (Cloudflare free tier)
+**For the person running the server**
+- Free-tier Cloudflare Worker + D1. One-time invite codes decide who may create a mailbox.
+
+## Install (Linux)
+
+Needs 64-bit Linux with GTK 3 (any current desktop distribution). No root needed.
+
+**1. Download and install**
+
+```bash
+cd ~/Downloads
+curl -LO https://github.com/puzzle4286-svg/postbox/releases/latest/download/postbox-linux-x64.tar.gz
+curl -LO https://github.com/puzzle4286-svg/postbox/releases/latest/download/postbox-linux-x64.tar.gz.sha256
+sha256sum -c postbox-linux-x64.tar.gz.sha256
+tar -xzf postbox-linux-x64.tar.gz
+cd postbox && ./install.sh
+```
+
+This puts the app in `~/.local/share/postbox`, adds **Postbox** to your app menu and Desktop, and a
+`postbox` command. If the Desktop icon will not start, right-click it and choose "Allow Launching".
+
+**2. First start.** Enter the server address and the one-time **invite code** from whoever runs the server,
+then **Create my mailbox**. Share your code from **Settings > Mailbox**. Copy your **backup key** from
+**Settings > Backup and data** and keep it somewhere safe.
+
+**Build from source instead** (needs [Flutter](https://docs.flutter.dev/get-started/install/linux) 3.44):
+
+```bash
+git clone https://github.com/puzzle4286-svg/postbox.git && cd postbox
+scripts/install-linux.sh release https://your-server.workers.dev
+```
+
+## Update
+
+The app checks GitHub for a newer version when it starts (turn this off in **Settings > Updates**).
+When one exists, a banner offers **Update now**: it downloads the release, verifies its SHA-256 checksum,
+swaps the program in and restarts. Your letters, key and settings live in a separate folder
+(`~/.local/share/dev.postbox.postbox`), so they are never touched. The previous version is kept until
+the next start, then removed.
+
+Only a copy made by `install.sh` updates itself. You can also just run the new `install.sh` yourself;
+it replaces the program and keeps your data.
+
+## Export your data
+
+**Settings > Backup and data > Export to CSV** saves `postbox-export-YYYY-MM-DD.csv` in your Downloads
+folder: your settings, then every opened letter (date, sender, message). It never contains your keys.
+Text that would run as a spreadsheet formula is saved as plain text.
+
+## Uninstall
+
+```bash
+~/.local/share/postbox/uninstall.sh            # removes the app, KEEPS your letters and settings
+~/.local/share/postbox/uninstall.sh --purge    # removes the app AND all your data (asks first)
+```
+
+If the folder is already gone, download the release and run `./uninstall.sh` from it. By hand:
+`rm -rf ~/.local/share/postbox ~/.local/share/applications/postbox.desktop ~/Desktop/Postbox.desktop ~/.local/bin/postbox`,
+and for the data, `rm -rf ~/.local/share/dev.postbox.postbox`. Deleting the data cannot be undone: export
+first if you want a copy. Your mailbox on the server stays until you reset it or it is reset by the admin.
+
+## Run your own server (Cloudflare free tier)
 
 You need a Cloudflare account (email verified) and Node 22+.
 
@@ -61,7 +127,7 @@ npm run deploy
 
 It prints your URL, e.g. `https://postbox.<you>.workers.dev`.
 
-## 2. Give someone access (admin)
+### Give someone access (admin)
 
 ```bash
 cd server
@@ -71,21 +137,6 @@ npm run invite -- 5 --days 7    # five codes, valid 7 days
 
 The code is printed once; the server stores only a hash. It works exactly once and is then deleted.
 Send it to the person together with the server address. They paste both on the app's first screen.
-
-## 3. Run the app
-
-```bash
-cd app
-flutter run -d linux --dart-define=POSTBOX_SERVER=https://postbox.<you>.workers.dev
-```
-
-(or `-d windows` / `-d macos`). First start: server address (pre-filled if you set `POSTBOX_SERVER`),
-the invite code, **Create my mailbox**. Share your code or link from the **Today** tab.
-
-To ship a build with your server pre-filled: `flutter build linux --dart-define=POSTBOX_SERVER=...`.
-
-**Back up your key** (Settings → Backup key). It brings your mailbox back on a new device. Opened
-letters are saved on the device that opened them and are not part of the backup.
 
 ## What the server keeps
 
@@ -114,12 +165,20 @@ cd server && npm run dev
 cd server && npm run invite -- 1 --local        # a code for the local database
 cd app && flutter run -d linux --dart-define=POSTBOX_SERVER=http://localhost:8787
 
+# a Dev app with an offline demo mailbox and sample letters (never touches real data)
+scripts/install-linux.sh dev
+
 # end-to-end: invite, website crypto, Worker, Dart app (needs `npm run dev` running)
 cd app && POSTBOX_E2E_SERVER=http://localhost:8787 flutter test test/e2e_test.dart
 ```
 
-CI (`.github/workflows/ci.yml`) runs the server and app checks. `deploy-server.yml` is a manual
-deploy; it needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
+**Publish a release** (this is what the in-app updater downloads): raise `version:` in `app/pubspec.yaml`
+and `appVersion` in `app/lib/core/version.dart`, commit, then `git tag v0.3.0 && git push origin v0.3.0`.
+`.github/workflows/release.yml` builds the Linux package and its checksum. Set the repository variable
+`POSTBOX_SERVER` to your Worker URL so the build points at your server.
+
+CI (`.github/workflows/ci.yml`) runs the server and app checks. `deploy-server.yml` is a manual deploy;
+it needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 
 ## Limits of this MVP
 
@@ -134,6 +193,7 @@ deploy; it needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository s
 - **The private key lives in a file** in the app's data folder (mode 600), not the OS keychain.
 - The sending website needs a browser with WebCrypto X25519 (Chrome 133+, Firefox 130+, Safari 17+).
 - No push notifications; the app checks on start, on focus, and every 5 minutes.
-- Desktop only for now.
+- Updates are checked against the checksum published next to the release on GitHub, so they are as trustworthy as that repository.
+- Linux is the tested desktop platform; the app is Flutter, so Windows and macOS builds are possible but untested and have no self-update.
 
 See `docs/DECISIONS.md` for design choices.

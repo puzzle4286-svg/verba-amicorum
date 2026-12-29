@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/controller.dart';
+import '../core/version.dart';
 import '../theme/app_theme.dart';
+import '../theme/letter_style.dart';
 import 'common.dart';
+import 'expandable_wrap.dart';
 
-const appVersion = '0.1.0';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.controller});
@@ -16,8 +19,6 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  bool _accentOpen = false;
-
   AppController get c => widget.controller;
 
   Future<void> _reset() async {
@@ -102,6 +103,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final s = c.settings;
         final scheme = Theme.of(context).colorScheme;
         final a = c.account!;
+        final theme = Theme.of(context);
+        final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
         return ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           children: [
@@ -112,9 +115,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
             SegmentedButton<AppearanceMode>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: AppearanceMode.light, label: Text('Light')),
-                ButtonSegment(value: AppearanceMode.dark, label: Text('Dark')),
-                ButtonSegment(value: AppearanceMode.black, label: Text('Black')),
+                ButtonSegment(
+                  value: AppearanceMode.light,
+                  icon: Icon(Icons.light_mode_outlined),
+                  label: Text('Light'),
+                ),
+                ButtonSegment(
+                  value: AppearanceMode.dark,
+                  icon: Icon(Icons.dark_mode_outlined),
+                  label: Text('Dark'),
+                ),
+                ButtonSegment(
+                  value: AppearanceMode.black,
+                  icon: Icon(Icons.contrast),
+                  label: Text('Black'),
+                ),
               ],
               selected: {s.appearance},
               onSelectionChanged: (v) => c.updateSettings(s.copyWith(appearance: v.first)),
@@ -122,90 +137,115 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 16),
             const SettingsSubheading('Style'),
             const SizedBox(height: 8),
-            SegmentedButton<AppStyle>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: AppStyle.flat, label: Text('Flat')),
-                ButtonSegment(value: AppStyle.neon, label: Text('Neon')),
-                ButtonSegment(value: AppStyle.grayscale, label: Text('Grayscale')),
-              ],
-              selected: {s.style},
-              onSelectionChanged: (v) => c.updateSettings(s.copyWith(style: v.first)),
+            // Icons only where there is room for them (not in a tiny desktop window).
+            LayoutBuilder(
+              builder: (context, box) {
+                final icons = box.maxWidth >= 300;
+                Widget? icon(IconData i) => icons ? Icon(i) : null;
+                return SegmentedButton<AppStyle>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: AppStyle.flat,
+                      icon: icon(Icons.square_outlined),
+                      label: const Text('Flat'),
+                    ),
+                    ButtonSegment(
+                      value: AppStyle.neon,
+                      icon: icon(Icons.auto_awesome_outlined),
+                      label: const Text('Neon'),
+                    ),
+                    ButtonSegment(
+                      value: AppStyle.grayscale,
+                      icon: icon(Icons.gradient),
+                      label: const Text('Grayscale'),
+                    ),
+                  ],
+                  selected: {s.style},
+                  onSelectionChanged: (v) => c.updateSettings(s.copyWith(style: v.first)),
+                );
+              },
             ),
             const SizedBox(height: 16),
-            Semantics(
-              button: true,
-              expanded: _accentOpen,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => setState(() => _accentOpen = !_accentOpen),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      Text('Accent', style: Theme.of(context).textTheme.labelLarge),
-                      const SizedBox(width: 4),
-                      AnimatedRotation(
-                        turns: _accentOpen ? 0.25 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOut,
-                        child: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                ),
+            ExpandableWrap(
+              label: 'Accent color',
+              // Same look as the Appearance and Style subheadings.
+              labelStyle: theme.textTheme.titleSmall?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: scheme.onSurfaceVariant,
               ),
+              itemExtent: 56,
+              selectedIndex: AccentPalette.values.indexOf(s.accent),
+              children: [
+                for (final p in AccentPalette.values)
+                  _AccentSwatch(
+                    palette: p,
+                    selected: p == s.accent,
+                    onTap: () {
+                      if (p != s.accent) HapticFeedback.selectionClick();
+                      c.updateSettings(s.copyWith(accent: p));
+                    },
+                  ),
+              ],
             ),
             if (s.style.colourless)
-              Text(
-                'Accent colors have no effect with Grayscale. Your choice is kept for Flat and Neon.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'Accent colors have no effect with Grayscale. Your choice is kept for Flat and Neon.',
+                  style: muted,
+                ),
               ),
+            const SizedBox(height: 24),
+            const SettingsHeading('Letters'),
+            const SizedBox(height: 12),
+            ExpandableWrap(
+              label: 'Font',
+              labelStyle: theme.textTheme.titleSmall?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: scheme.onSurfaceVariant,
+              ),
+              itemExtent: 180,
+              selectedIndex: LetterFont.values.indexOf(s.letterFont),
+              children: [
+                for (final f in LetterFont.values)
+                  StylePill(
+                    label: f.label,
+                    fontFamily: f.family,
+                    bg: s.letterBg,
+                    selected: f == s.letterFont,
+                    onTap: () => c.updateSettings(s.copyWith(letterFont: f)),
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              alignment: Alignment.topCenter,
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final p in _accentOpen
-                      ? AccentPalette.values
-                      : [s.accent])
-                    _AccentSwatch(
-                      palette: p,
-                      selected: p == s.accent,
-                      onTap: () => c.updateSettings(s.copyWith(accent: p)),
-                    ),
-                ],
+            ExpandableWrap(
+              label: 'Background',
+              labelStyle: theme.textTheme.titleSmall?.copyWith(
+                fontStyle: FontStyle.italic,
+                color: scheme.onSurfaceVariant,
               ),
+              itemExtent: 180,
+              selectedIndex: LetterBg.values.indexOf(s.letterBg),
+              children: [
+                for (final b in LetterBg.values)
+                  StylePill(
+                    label: b.label,
+                    fontFamily: LetterFont.lato.family,
+                    bg: b,
+                    selected: b == s.letterBg,
+                    onTap: () => c.updateSettings(s.copyWith(letterBg: b)),
+                  ),
+              ],
             ),
             const SizedBox(height: 24),
             const SettingsHeading('Mailbox'),
             const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Your code'),
-              subtitle: Text(a.code),
-              trailing: IconButton(
-                tooltip: 'Copy code',
-                icon: const Icon(Icons.copy),
-                onPressed: () => copyText(context, a.code, 'Code copied'),
-              ),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Your link'),
-              subtitle: Text(a.link),
-              trailing: IconButton(
-                tooltip: 'Copy link',
-                icon: const Icon(Icons.copy),
-                onPressed: () => copyText(context, a.link, 'Link copied'),
-              ),
-            ),
+            _CodeCard(code: a.code, link: a.link, site: a.serverUrl),
+            const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.pause_circle_outline),
               title: const Text('Pause mailbox'),
               subtitle: const Text('Nobody can send you letters until you turn this off.'),
               value: c.status?.paused ?? false,
@@ -213,47 +253,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.link),
               title: const Text('New code and link'),
               subtitle: const Text('Replace them if they got out. Your letters are kept.'),
-              trailing: IconButton(
-                tooltip: 'Make a new code and link',
-                icon: const Icon(Icons.link),
-                onPressed: c.busy ? null : _newLink,
+              trailing: const Icon(Icons.chevron_right),
+              enabled: !c.busy,
+              onTap: _newLink,
+            ),
+            const SizedBox(height: 16),
+            const SettingsHeading('Backup and data'),
+            const SizedBox(height: 4),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.key),
+              title: const Text('Backup key'),
+              subtitle: const Text(
+                'Brings your mailbox back on a new device. Opened letters are saved '
+                'on this device only, so they are not in it. Keep it private.',
               ),
+              trailing: const Icon(Icons.copy),
+              onTap: () => copyText(context, a.backupCode(), 'Backup key copied'),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Backup key'),
+              leading: const Icon(Icons.file_download_outlined),
+              title: const Text('Export to CSV'),
               subtitle: const Text(
-                'Brings your mailbox back on a new device. Letters you already opened '
-                'are saved on this device only, so they are not in it. Keep it private.',
+                'Saves your opened letters and settings to your Downloads folder. '
+                'Your keys are not included.',
               ),
-              trailing: IconButton(
-                tooltip: 'Copy backup key',
-                icon: const Icon(Icons.key),
-                onPressed: () => copyText(context, a.backupCode(), 'Backup key copied'),
-              ),
+              onTap: () async {
+                final path = await c.exportCsv();
+                if (path != null && context.mounted) snack(context, 'Saved to $path');
+              },
             ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: scheme.error),
-                onPressed: c.busy ? null : _reset,
-                icon: const Icon(Icons.restart_alt),
-                label: const Text('Reset mailbox and delete all letters'),
-              ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              iconColor: scheme.error,
+              textColor: scheme.error,
+              leading: const Icon(Icons.restart_alt),
+              title: const Text('Reset mailbox'),
+              subtitle: const Text('Deletes every letter and gives you a new code.'),
+              enabled: !c.busy,
+              onTap: _reset,
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: scheme.error),
-                onPressed: _forget,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Forget this mailbox'),
-              ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              iconColor: scheme.error,
+              textColor: scheme.error,
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Forget this mailbox'),
+              subtitle: const Text('Removes it and its opened letters from this device.'),
+              onTap: _forget,
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 16),
+            const SettingsHeading('Updates'),
+            const SizedBox(height: 4),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.update),
+              title: const Text('Check for updates automatically'),
+              subtitle: const Text('Looks at GitHub when the app starts. Nothing else is sent.'),
+              value: s.autoUpdateCheck,
+              onChanged: (v) => c.updateSettings(s.copyWith(autoUpdateCheck: v)),
+            ),
+            if (c.update != null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.system_update_alt),
+                title: Text('Update to ${c.update!.version}'),
+                subtitle: const Text('Downloads, checks and installs it, then restarts. Your data is kept.'),
+                enabled: !c.updating,
+                onTap: c.installUpdate,
+              )
+            else
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.system_update_alt),
+                title: const Text('Check for updates now'),
+                subtitle: Text(
+                  c.updater?.canSelfUpdate ?? false
+                      ? 'You have version $appVersion.'
+                      : 'Only a copy made by the install script can update itself.',
+                ),
+                enabled: c.updater?.canSelfUpdate ?? false,
+                onTap: () => c.checkForUpdate(),
+              ),
+            const SizedBox(height: 16),
             const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -271,6 +357,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+/// 48 px accent circle with its name underneath.
 class _AccentSwatch extends StatelessWidget {
   const _AccentSwatch({required this.palette, required this.selected, required this.onTap});
 
@@ -280,29 +367,95 @@ class _AccentSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Color(palette.seed);
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final c = Color(palette.seed);
     return Semantics(
       button: true,
       selected: selected,
-      label: palette.label,
+      label: '${palette.label} accent',
       excludeSemantics: true,
-      child: Tooltip(
-        message: palette.label,
-        child: InkResponse(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: selected ? Border.all(color: scheme.onSurface, width: 3) : null,
-            ),
-            child: selected ? Icon(Icons.check, color: onColor(color)) : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: SizedBox(
+          width: 56,
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: c,
+                  shape: BoxShape.circle,
+                  border: selected ? Border.all(color: theme.colorScheme.onSurface, width: 3) : null,
+                ),
+                child: selected ? Icon(Icons.check, color: onColor(c)) : null,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                palette.label,
+                style: theme.textTheme.labelSmall,
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CodeCard extends StatelessWidget {
+  const _CodeCard({required this.code, required this.link, required this.site});
+
+  final String code;
+  final String link;
+  final String site;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Your code', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            SelectableText(
+              code,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: theme.colorScheme.primary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text('People type it at $site, or open your link.', style: muted),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => copyText(context, code, 'Code copied'),
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copy code'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => copyText(context, link, 'Link copied'),
+                  icon: const Icon(Icons.link),
+                  label: const Text('Copy link'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

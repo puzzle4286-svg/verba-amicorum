@@ -3,6 +3,9 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import 'core/controller.dart';
+import 'core/demo.dart';
+import 'core/profile.dart';
+import 'core/updater.dart';
 import 'core/storage.dart';
 import 'theme/app_theme.dart';
 import 'ui/home_shell.dart';
@@ -10,7 +13,16 @@ import 'ui/setup_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final controller = AppController(FileStorage());
+  final AppController controller;
+  if (isDevProfile) {
+    // Dev app: separate data file, offline demo mailbox, fresh sample letters each start.
+    final storage = FileStorage(fileName: 'postbox-dev.json');
+    final old = await storage.load();
+    await storage.save(await demoData(old.settings, DateTime.now()));
+    controller = AppController(storage, httpClient: demoClient());
+  } else {
+    controller = AppController(FileStorage(), updater: Updater());
+  }
   await controller.init();
   runApp(PostboxApp(controller: controller));
 }
@@ -28,7 +40,7 @@ class PostboxApp extends StatelessWidget {
         final s = controller.settings;
         final filter = styleFilter(s.style);
         return MaterialApp(
-          title: 'Postbox',
+          title: isDevProfile ? 'Postbox Dev' : 'Postbox',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(s.appearance, s.accent, style: s.style),
           scrollBehavior: const MaterialScrollBehavior().copyWith(

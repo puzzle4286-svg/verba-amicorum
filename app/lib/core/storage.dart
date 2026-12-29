@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../theme/app_theme.dart';
 import 'crypto.dart';
+import '../theme/letter_style.dart';
 import 'letter.dart';
 
 /// This device's mailbox. The private key never leaves the device except in
@@ -84,6 +85,9 @@ class AppSettings {
     this.appearance = AppearanceMode.dark,
     this.accent = AccentPalette.teal,
     this.style = AppStyle.flat,
+    this.letterFont = LetterFont.gentium,
+    this.letterBg = LetterBg.oldPaper,
+    this.autoUpdateCheck = true,
   });
 
   factory AppSettings.fromJson(Map<String, dynamic>? j) {
@@ -98,24 +102,45 @@ class AppSettings {
       appearance: pick(AppearanceMode.values, j?['appearance'], AppearanceMode.dark),
       accent: pick(AccentPalette.values, j?['accent'], AccentPalette.teal),
       style: pick(AppStyle.values, j?['style'], AppStyle.flat),
+      letterFont: pick(LetterFont.values, j?['letterFont'], LetterFont.gentium),
+      letterBg: pick(LetterBg.values, j?['letterBg'], LetterBg.oldPaper),
+      autoUpdateCheck: j?['autoUpdateCheck'] as bool? ?? true,
     );
   }
 
   final AppearanceMode appearance;
   final AccentPalette accent;
   final AppStyle style;
+  final LetterFont letterFont;
+  final LetterBg letterBg;
 
-  AppSettings copyWith({AppearanceMode? appearance, AccentPalette? accent, AppStyle? style}) =>
+  /// Look for a new version on GitHub when the app starts.
+  final bool autoUpdateCheck;
+
+  AppSettings copyWith({
+    AppearanceMode? appearance,
+    AccentPalette? accent,
+    AppStyle? style,
+    LetterFont? letterFont,
+    LetterBg? letterBg,
+    bool? autoUpdateCheck,
+  }) =>
       AppSettings(
         appearance: appearance ?? this.appearance,
         accent: accent ?? this.accent,
         style: style ?? this.style,
+        letterFont: letterFont ?? this.letterFont,
+        letterBg: letterBg ?? this.letterBg,
+        autoUpdateCheck: autoUpdateCheck ?? this.autoUpdateCheck,
       );
 
   Map<String, dynamic> toJson() => {
     'appearance': appearance.name,
     'accent': accent.name,
     'style': style.name,
+    'letterFont': letterFont.name,
+    'letterBg': letterBg.name,
+    'autoUpdateCheck': autoUpdateCheck,
   };
 }
 
@@ -153,10 +178,14 @@ class MemoryStorage implements Storage {
 
 /// A JSON file in the app's support folder, readable only by the user.
 class FileStorage implements Storage {
+  FileStorage({this.fileName = 'postbox.json'});
+
+  final String fileName;
+
   Future<File> _file() async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
-    return File('${dir.path}/postbox.json');
+    return File('${dir.path}/$fileName');
   }
 
   @override

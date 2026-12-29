@@ -14,8 +14,8 @@ Deviations from the house UI guide and other choices worth remembering.
   2048, so it is hybrid encryption. Needs WebCrypto X25519 (Chrome 133+, Firefox 130+, Safari 17+).
 - **One Worker for site and API.** Same origin, no CORS, one deploy.
 - **D1, not KV.** The weekly cap and daily limit need atomic counting; KV is eventually consistent.
-- **Invite code.** Optional `INVITE_CODE` secret so only people you hand the code to can create a
-  mailbox on your Cloudflare account.
+- **Invite codes.** One-time codes made by the admin decide who can create a mailbox on your
+  Cloudflare account.
 - **Turnstile for the human check.** Free, privacy-friendly, and on the same Cloudflare account. The site
   key is public config; the secret is a Worker secret. An earlier hash-puzzle version was removed: it
   slowed scripts but proved nothing about humans.
@@ -32,3 +32,10 @@ Deviations from the house UI guide and other choices worth remembering.
   one-a-day limit.
 - **One-time invites, hashed.** The admin is the gatekeeper for the free tier; a leaked database reveals no
   usable codes.
+- **Updates from GitHub Releases, in place.** The app downloads the release tarball, checks its SHA-256
+  against the file published next to it, and swaps the install folder by renaming. User data lives in the
+  app's data folder (`dev.postbox.postbox`), so an update never touches it. Only copies made by the install
+  script (they carry a marker file) update themselves, never a source checkout or the Dev app. The app id
+  must never change, or the data folder (and every user's letters) would move.
+- **CSV export neutralises formulas.** Letters come from strangers; cells starting with `= + - @` are
+  prefixed with `'` so a spreadsheet shows them as text. Keys and tokens are never exported.

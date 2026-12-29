@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../core/controller.dart';
 import '../theme/app_theme.dart';
+import '../theme/letter_style.dart';
+import '../core/profile.dart';
 import 'common.dart';
 
 /// Home: today's letter, the weekly meter, and the link to share.
 class TodayScreen extends StatelessWidget {
-  const TodayScreen({super.key, required this.controller});
+  const TodayScreen({super.key, required this.controller, required this.onOpenSettings});
 
   final AppController controller;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +31,7 @@ class TodayScreen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          dayLabel(DateTime.now()),
+                          dayLabel(DateTime.now()) + (isDevProfile ? '  ·  DEV' : ''),
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w600,
@@ -40,11 +43,18 @@ class TodayScreen extends StatelessWidget {
                         onPressed: c.busy ? null : c.refresh,
                         icon: const Icon(Icons.refresh),
                       ),
+                      IconButton(
+                        tooltip: 'Settings',
+                        onPressed: onOpenSettings,
+                        icon: const Icon(Icons.settings_outlined),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _Hero(controller: c),
-                  const SizedBox(height: 24),
+                  if (c.update != null) ...[
+                    _UpdateBanner(controller: c),
+                    const SizedBox(height: 16),
+                  ],
                   if (status != null && status.paused) ...[
                     Row(
                       children: [
@@ -62,9 +72,30 @@ class TodayScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  if (status != null) _WeekMeter(capacity: status.capacity, count: status.weekCount),
-                  const SizedBox(height: 24),
-                  _LinkCard(code: c.account!.code, link: c.account!.link, site: c.account!.serverUrl),
+                  // Today's letter and the week's progress, together.
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _Hero(controller: c),
+                          if (status != null) ...[
+                            const SizedBox(height: 20),
+                            _WeekMeter(capacity: status.capacity, count: status.weekCount),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Divider(height: 1),
+                  const SizedBox(height: 16),
+                  _PastLetters(bg: c.settings.letterBg, font: c.settings.letterFont, letters: [
+                    for (final l in c.letters)
+                      if (l != c.today) l,
+                  ]),
                 ],
               ),
             ),
@@ -108,33 +139,41 @@ class _Hero extends StatelessWidget {
     }
 
     if (letter != null) {
-      final name = letter.content?.name ?? '';
+      final name = authorOf(letter);
       final more = status.pending;
-      return Card(
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SelectableText(
-                letter.content?.message ?? "This letter couldn't be decrypted.",
-                style: theme.textTheme.headlineSmall,
+      final bg = controller.settings.letterBg;
+      final family = controller.settings.letterFont.family;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StyledSurface(
+            bg: bg,
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("Today's letter", style: TextStyle(fontFamily: family, fontSize: 15, color: bg.inkSoft)),
+                  const SizedBox(height: 10),
+                  SelectableText(
+                    letter.content?.message ?? "This letter couldn't be decrypted.",
+                    style: TextStyle(fontFamily: family, fontSize: 28, height: 1.25, color: bg.ink),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('from $name', style: TextStyle(fontFamily: family, fontSize: 19, color: bg.inkSoft)),
+                ],
               ),
-              if (name.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text('from $name', style: theme.textTheme.titleMedium?.copyWith(color: scheme.primary)),
-              ],
-              const SizedBox(height: 16),
-              Text(
-                more > 0
-                    ? '$more more waiting. The next one opens tomorrow.'
-                    : 'No more waiting. Check back tomorrow.',
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: 12),
+          Text(
+            more > 0
+                ? '$more more waiting. The next one opens tomorrow.'
+                : 'No more waiting. Check back tomorrow.',
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
       );
     }
 
@@ -160,7 +199,7 @@ class _Hero extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Center(child: Text('No letters waiting. Share your link below.', style: muted)),
+      child: Center(child: Text('No letters waiting. Share your code from Settings.', style: muted)),
     );
   }
 }
@@ -203,51 +242,100 @@ class _WeekMeter extends StatelessWidget {
   }
 }
 
-class _LinkCard extends StatelessWidget {
-  const _LinkCard({required this.code, required this.link, required this.site});
+/// Every earlier letter, newest first, all drawn the same way.
+class _PastLetters extends StatelessWidget {
+  const _PastLetters({required this.letters, required this.bg, required this.font});
 
-  final String code;
-  final String link;
-  final String site;
+  final List<Letter> letters;
+  final LetterBg bg;
+  final LetterFont font;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final sorted = [...letters]..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Past letters', style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
+        const SizedBox(height: 8),
+        if (sorted.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('Nothing here yet.', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+          ),
+        for (final l in sorted)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: SizedBox(
+              height: 74,
+              child: StyledSurface(
+                bg: bg,
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.content?.message ?? "Couldn't be decrypted",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: font.family, fontSize: 20, height: 1.2, color: bg.ink),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${authorOf(l)} · ${dayLabel(l.openedAt)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: font.family, fontSize: 14, color: bg.inkSoft),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The sender's name, or "Anonymous" when they left none.
+String authorOf(Letter l) {
+  final n = (l.content?.name ?? '').trim();
+  return n.isEmpty ? 'Anonymous' : n;
+}
+
+class _UpdateBanner extends StatelessWidget {
+  const _UpdateBanner({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = controller;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Row(
           children: [
-            Text('Your code', style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            SelectableText(
-              code,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                color: theme.colorScheme.primary,
-                fontFeatures: const [FontFeature.tabularFigures()],
+            Icon(Icons.system_update_alt, color: theme.colorScheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Version ${c.update!.version} is available. Your letters and settings are kept.',
+                style: theme.textTheme.bodyMedium,
               ),
             ),
-            const SizedBox(height: 4),
-            Text('People type it at $site, or open your link.', style: muted),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: () => copyText(context, code, 'Code copied'),
-                  icon: const Icon(Icons.copy),
-                  label: const Text('Copy code'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => copyText(context, link, 'Link copied'),
-                  icon: const Icon(Icons.link),
-                  label: const Text('Copy link'),
-                ),
-              ],
+            const SizedBox(width: 8),
+            FilledButton(
+              onPressed: c.updating ? null : c.installUpdate,
+              child: Text(c.updating ? 'Updating…' : 'Update now'),
             ),
           ],
         ),

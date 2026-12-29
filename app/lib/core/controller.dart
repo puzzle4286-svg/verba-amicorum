@@ -1,19 +1,42 @@
 import 'dart:async';
+import 'dart:io' show Process, ProcessStartMode, exit;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api.dart';
 import 'crypto.dart';
+import 'export.dart';
 import 'letter.dart';
 import 'storage.dart';
+import 'updater.dart';
+import 'version.dart';
 
 export 'letter.dart';
 
 /// App state: the account, what the server says, and the letters saved on this device.
 class AppController extends ChangeNotifier {
-  AppController(this._storage, {this._httpClient, DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
+  AppController(
+    this._storage, {
+    this._httpClient,
+    DateTime Function()? clock,
+    this.updater,
+    Future<void> Function(String exe)? restart,
+  }) : _clock = clock ?? DateTime.now,
+       _restart = restart ?? _startAndExit;
+
+  static Future<void> _startAndExit(String exe) async {
+    await Process.start(exe, const [], mode: ProcessStartMode.detached);
+    exit(0);
+  }
+
+  /// Null in tests and the Dev app: nothing is looked up or replaced.
+  final Updater? updater;
+  final Future<void> Function(String exe) _restart;
+
+  /// A newer release, once one is found.
+  UpdateInfo? update;
+  bool updating = false;
 
   final Storage _storage;
   final http.Client? _httpClient;
@@ -38,11 +61,60 @@ class AppController extends ChangeNotifier {
     final data = await _storage.load();
     account = data.account;
     settings = data.settings;
-    letters = data.letters;
+    letters = [...data.letters]..sort((a, b) => b.openedAt.compareTo(a.openedAt));
     notifyListeners();
+    final u = updater;
+    if (u != null && u.canSelfUpdate) {
+      unawaited(u.cleanUp());
+      if (settings.autoUpdateCheck) unawaited(checkForUpdate(silent: true));
+    }
     if (account != null) {
       await refresh();
       _startPolling();
+    }
+  }
+
+  /// Looks for a newer release. [silent] hides "no update" and network errors.
+  Future<void> checkForUpdate({bool silent = false}) async {
+    final u = updater;
+    if (u == null || !u.canSelfUpdate) return;
+    try {
+      update = await u.check(appVersion);
+      if (update == null && !silent) error = 'You have the latest version ($appVersion).';
+    } on Object catch (e) {
+      if (!silent) error = 'Could not check for updates: $e';
+    }
+    notifyListeners();
+  }
+
+  /// Downloads the update, swaps it in (your data is not touched) and restarts the app.
+  Future<void> installUpdate() async {
+    final u = updater, info = update;
+    if (u == null || info == null || updating) return;
+    updating = true;
+    notifyListeners();
+    try {
+      final exe = await u.install(info);
+      await _restart(exe);
+    } on Object catch (e) {
+      error = 'Update failed: $e';
+    } finally {
+      updating = false;
+      notifyListeners();
+    }
+  }
+
+  /// Saves every opened letter and the settings as a CSV in the Downloads folder.
+  /// Returns the file's path, or null if it failed (the error is shown).
+  Future<String?> exportCsv() async {
+    try {
+      final now = _clock();
+      final f = await writeExport(buildExportCsv(letters: letters, settings: settings, now: now), now: now);
+      return f.path;
+    } on Object catch (e) {
+      error = 'Could not export: $e';
+      notifyListeners();
+      return null;
     }
   }
 

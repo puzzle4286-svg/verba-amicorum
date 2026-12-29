@@ -1,0 +1,50 @@
+name: Release
+
+# Push a tag like v0.3.0 (it must match `version:` in app/pubspec.yaml) to publish a Linux build.
+# The app's built-in updater looks for the two files uploaded here.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.2
+          cache: true
+      - name: Linux build tools
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+      - name: Tag matches pubspec
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(grep '^version:' app/pubspec.yaml | sed 's/version: *//; s/+.*//')"
+          [ "$want" = "$have" ] || { echo "Tag $want != pubspec $have" >&2; exit 1; }
+      - name: Build
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter test
+          flutter build linux --release --dart-define=POSTBOX_SERVER="${POSTBOX_SERVER}"
+        env:
+          # Set the repository variable POSTBOX_SERVER to your own Worker URL.
+          POSTBOX_SERVER: ${{ vars.POSTBOX_SERVER || 'https://postbox.quietletterbox.workers.dev' }}
+      - name: Package
+        run: |
+          mkdir -p dist/postbox
+          cp -a app/build/linux/x64/release/bundle/. dist/postbox/
+          cp packaging/linux/install.sh packaging/linux/uninstall.sh dist/postbox/
+          tar -czf dist/postbox-linux-x64.tar.gz -C dist postbox
+          (cd dist && sha256sum postbox-linux-x64.tar.gz > postbox-linux-x64.tar.gz.sha256)
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/postbox-linux-x64.tar.gz dist/postbox-linux-x64.tar.gz.sha256 \
+            --title "Postbox ${GITHUB_REF_NAME#v}" --generate-notes
