@@ -456,9 +456,9 @@ class _MailboxPageState extends State<_MailboxPage> {
           look: look,
           title: 'This mailbox is full',
           body:
-              'It already has all ${_info!.capacity} letters it takes in a week. Come back next week'
-              '${_resetsAt == null ? '' : ' (on ${_dayName(_resetsAt!)})'} to send more. '
-              'Each mailbox takes a limited number of letters a week so the owner can read them one a day.',
+              'It has all the letters it takes this week. Come back on Monday to send another letter'
+              '${_resetsAt == null ? '' : ' (${_dayName(_resetsAt!)})'}. '
+              'Each mailbox takes a limited number of letters so the owner can read them one a day.',
         ),
         _Phase.sent => _sentView(context),
         _Phase.writing => _form(context),
@@ -498,7 +498,7 @@ class _MailboxPageState extends State<_MailboxPage> {
         const SizedBox(height: 16),
         Text(
           'It was encrypted on your device. Only the owner can read it, one letter a day. '
-          '${_left > 0 ? 'This mailbox can take $_left more ${_left == 1 ? 'letter' : 'letters'} this week.' : 'That was the last letter it takes this week.'}',
+          '${_left > 0 ? 'This mailbox can take $_left more ${_left == 1 ? 'letter' : 'letters'} this week.' : 'That was the last letter it takes this week. Come back on Monday to send another letter.'}',
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),
@@ -516,12 +516,15 @@ class _MailboxPageState extends State<_MailboxPage> {
           ),
           const SizedBox(height: 8),
         ],
-        Center(
-          child: TextButton(
-            onPressed: () => widget.navigate('/'),
-            child: const Text('Write to someone else'),
-          ),
-        ),
+        _left > 0
+            ? OutlinedButton(
+                onPressed: () => widget.navigate('/'),
+                child: const Text('Write to someone else'),
+              )
+            : FilledButton(
+                onPressed: () => widget.navigate('/'),
+                child: const Text('Write to someone else'),
+              ),
       ],
     );
   }

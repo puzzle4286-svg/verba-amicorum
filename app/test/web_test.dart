@@ -131,7 +131,7 @@ void main() {
   testWidgets('a full mailbox says when to come back', (t) async {
     await _open(t, _Site(keys, full: true));
     expect(find.text('This mailbox is full'), findsOneWidget);
-    expect(find.textContaining('Come back next week'), findsOneWidget);
+    expect(find.textContaining('Come back on Monday to send another letter'), findsOneWidget);
     expect(find.text('Send letter'), findsNothing);
   });
 

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/controller.dart';
-import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
 import '../core/profile.dart';
 import 'common.dart';
@@ -204,7 +203,7 @@ class _WeekMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final full = count >= capacity;
-    final color = full ? overLimitColor : theme.colorScheme.primary;
+    final color = theme.colorScheme.primary;
     final left = capacity - count;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
