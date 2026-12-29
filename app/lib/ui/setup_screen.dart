@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/controller.dart';
 import 'common.dart';
+import 'today_screen.dart';
 
 /// Default server baked in at build time: `--dart-define=VERBA_SERVER=https://…`.
 const defaultServer = String.fromEnvironment('VERBA_SERVER');
@@ -78,6 +79,7 @@ class _SetupScreenState extends State<SetupScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
+      bottomNavigationBar: UpdateBar(controller: c),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(

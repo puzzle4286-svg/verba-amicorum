@@ -57,6 +57,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       body: SafeArea(
         child: ContentColumn(child: TodayScreen(controller: c, onOpenSettings: _openSettings)),
       ),
+      bottomNavigationBar: UpdateBar(controller: c),
     );
   }
 }

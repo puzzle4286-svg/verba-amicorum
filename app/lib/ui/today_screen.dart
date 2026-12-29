@@ -51,10 +51,6 @@ class TodayScreen extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (c.update != null) ...[
-                    _UpdateBanner(controller: c),
-                    const SizedBox(height: 16),
-                  ],
                   if (status != null && status.paused) ...[
                     Row(
                       children: [
@@ -309,8 +305,36 @@ String authorOf(Letter l) {
   return n.isEmpty ? 'Anonymous' : n;
 }
 
-class _UpdateBanner extends StatelessWidget {
-  const _UpdateBanner({required this.controller});
+/// The bottom bar of a screen: shows [UpdateBanner] when a new version is out, otherwise nothing.
+class UpdateBar extends StatelessWidget {
+  const UpdateBar({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => controller.update == null
+        ? const SizedBox.shrink()
+        : SafeArea(
+            // heightFactor keeps the bar as tall as the banner instead of filling the window.
+            child: Align(
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: UpdateBanner(controller: controller),
+                ),
+              ),
+            ),
+          ),
+  );
+}
+
+/// "A new version is available", shown along the bottom of the app.
+class UpdateBanner extends StatelessWidget {
+  const UpdateBanner({super.key, required this.controller});
 
   final AppController controller;
 

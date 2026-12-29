@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:verba_amicorum/core/controller.dart';
 import 'package:verba_amicorum/core/crypto.dart';
 import 'package:verba_amicorum/core/storage.dart';
+import 'package:verba_amicorum/core/updater.dart';
 import 'package:verba_amicorum/main.dart';
 
 import 'support.dart';
@@ -19,6 +20,21 @@ void main() {
     expect(find.text('Create my mailbox'), findsOneWidget);
     expect(find.text('Restore from backup key'), findsOneWidget);
     expect(find.text('Invite code'), findsOneWidget);
+  });
+
+  testWidgets('a new version is offered in a banner along the bottom when the app opens', (tester) async {
+    final c = AppController(MemoryStorage(StoredData(account: await vectorAccount())), httpClient: FakeServer().client);
+    await pumpApp(tester, c);
+    expect(find.textContaining('is available'), findsNothing);
+
+    c.update = UpdateInfo(version: '9.9.9', tarUrl: Uri.parse('https://github.com/a'), sumUrl: Uri.parse('https://github.com/b'));
+    c.notifyListeners();
+    await tester.pump();
+
+    expect(find.textContaining('Version 9.9.9 is available'), findsOneWidget);
+    expect(find.text('Update now'), findsOneWidget);
+    final bottom = tester.getBottomLeft(find.text('Update now')).dy;
+    expect(bottom, greaterThan(tester.view.physicalSize.height / tester.view.devicePixelRatio * 0.8), reason: 'along the bottom of the window');
   });
 
   // Desktop windows can be short and wide: no overflow at 900 x 408.
