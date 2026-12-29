@@ -1,0 +1,58 @@
+/* Tokens from the house UI guide (Teal, Dark default, Light via system). */
+:root {
+  --surface: #0e1513;
+  --surface-container: #1a2120;
+  --surface-container-high: #252b2a;
+  --on-surface: #dde4e1;
+  --on-surface-variant: #bec9c5;
+  --outline-variant: #3f4946;
+  --primary: #83d5c6;
+  --on-primary: #003730;
+  --error: #ffb4ab;
+  --font: Roboto, system-ui, sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --surface: #f4fbf8;
+    --surface-container: #e9efec;
+    --surface-container-high: #e3eae7;
+    --on-surface: #161d1b;
+    --on-surface-variant: #3f4946;
+    --outline-variant: #bec9c5;
+    --primary: #006b5f;
+    --on-primary: #fff;
+    --error: #ba1a1a;
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--on-surface);
+  font: 400 14px/20px var(--font);
+}
+main { max-width: 440px; margin: 0 auto; padding: 32px 16px; }
+h1 { font: 400 24px/32px var(--font); color: var(--primary); margin: 0 0 24px; }
+h2 { font: 500 16px/24px var(--font); color: var(--primary); margin: 0 0 8px; }
+.muted { color: var(--on-surface-variant); }
+form { display: flex; flex-direction: column; gap: 16px; }
+label { display: flex; flex-direction: column; gap: 4px; }
+label > span { font-weight: 500; }
+textarea, input {
+  font: inherit; color: inherit; background: transparent;
+  border: 1px solid var(--outline-variant); border-radius: 4px;
+  padding: 12px; resize: none;
+}
+textarea:focus-visible, input:focus-visible { outline: 2px solid var(--primary); outline-offset: -1px; }
+.count { align-self: flex-end; color: var(--on-surface-variant); font-variant-numeric: tabular-nums; }
+button {
+  font: 500 14px/20px var(--font); padding: 12px 24px; border: 0; border-radius: 20px;
+  background: var(--primary); color: var(--on-primary); cursor: pointer;
+  transition: opacity 200ms ease-out;
+}
+button:disabled { opacity: 0.5; cursor: default; }
+.error { color: var(--error); margin: 0; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

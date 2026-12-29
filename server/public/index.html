@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="dark light">
+  <title>Postbox</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <h1>Postbox</h1>
+
+    <section id="loading" aria-live="polite"><p class="muted">Opening mailbox…</p></section>
+
+    <section id="landing" hidden>
+      <p>Postbox is a tiny private mailbox. You need a personal link to leave a letter.</p>
+      <p class="muted">Ask the person you want to write to for their link.</p>
+    </section>
+
+    <form id="form" hidden autocomplete="off">
+      <p class="muted">Leave a short letter. It is locked in your browser and only the owner of this mailbox can read it.</p>
+      <label>
+        <span>Your message</span>
+        <textarea id="message" rows="3" maxlength="50" required placeholder="Say something nice"></textarea>
+        <small class="count"><span id="messageCount">0</span> / 50</small>
+      </label>
+      <label>
+        <span>Your name (optional)</span>
+        <input id="name" type="text" maxlength="15" placeholder="e.g. Sam">
+        <small class="count"><span id="nameCount">0</span> / 15</small>
+      </label>
+      <button id="send" type="submit">Send letter</button>
+      <p id="error" class="error" role="alert" hidden></p>
+    </form>
+
+    <section id="full" hidden>
+      <h2>This mailbox is full</h2>
+      <p>No more letters fit this week. Try again <span id="resets">next week</span>.</p>
+    </section>
+
+    <section id="sent" hidden>
+      <h2>Letter sent</h2>
+      <p>It was encrypted on your device. Only the owner can read it, one letter a day.</p>
+    </section>
+
+    <section id="missing" hidden>
+      <h2>Mailbox not found</h2>
+      <p class="muted">Check the link and try again.</p>
+    </section>
+  </main>
+  <script type="module" src="/send.js"></script>
+</body>
+</html>

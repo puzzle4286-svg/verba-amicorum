@@ -1,0 +1,179 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+import '../theme/app_theme.dart';
+import 'crypto.dart';
+
+/// This device's mailbox. The private key never leaves the device except in
+/// a backup code the user copies themselves.
+class Account {
+  const Account({
+    required this.serverUrl,
+    required this.id,
+    required this.token,
+    required this.keys,
+  });
+
+  factory Account.fromJson(Map<String, dynamic> j) => Account(
+    serverUrl: j['serverUrl'] as String,
+    id: j['id'] as String,
+    token: j['token'] as String,
+    keys: KeyMaterial(
+      privateKey: b64Decode(j['privateKey'] as String),
+      publicKey: b64Decode(j['publicKey'] as String),
+    ),
+  );
+
+  final String serverUrl;
+  final String id;
+  final String token;
+  final KeyMaterial keys;
+
+  /// The link people open to write to you.
+  String get link => '$serverUrl/m/$id';
+
+  Map<String, dynamic> toJson() => {
+    'serverUrl': serverUrl,
+    'id': id,
+    'token': token,
+    'privateKey': b64Encode(keys.privateKey),
+    'publicKey': b64Encode(keys.publicKey),
+  };
+
+  static const _backupPrefix = 'postbox1.';
+
+  /// One string that restores this mailbox on another device. Keep it secret.
+  String backupCode() =>
+      _backupPrefix + b64Encode(utf8.encode(jsonEncode({
+        's': serverUrl,
+        'i': id,
+        't': token,
+        'k': b64Encode(keys.privateKey),
+      })));
+
+  static Future<Account> fromBackupCode(String code) async {
+    final c = code.trim();
+    if (!c.startsWith(_backupPrefix)) throw const FormatException('Not a backup key.');
+    final j = jsonDecode(utf8.decode(b64Decode(c.substring(_backupPrefix.length))))
+        as Map<String, dynamic>;
+    final keys = await LetterCrypto.fromPrivateKey(b64Decode(j['k'] as String));
+    return Account(
+      serverUrl: j['s'] as String,
+      id: j['i'] as String,
+      token: j['t'] as String,
+      keys: keys,
+    );
+  }
+}
+
+class AppSettings {
+  const AppSettings({
+    this.appearance = AppearanceMode.dark,
+    this.accent = AccentPalette.teal,
+    this.style = AppStyle.flat,
+  });
+
+  factory AppSettings.fromJson(Map<String, dynamic>? j) {
+    T pick<T extends Enum>(List<T> values, Object? name, T fallback) {
+      for (final v in values) {
+        if (v.name == name) return v;
+      }
+      return fallback;
+    }
+
+    return AppSettings(
+      appearance: pick(AppearanceMode.values, j?['appearance'], AppearanceMode.dark),
+      accent: pick(AccentPalette.values, j?['accent'], AccentPalette.teal),
+      style: pick(AppStyle.values, j?['style'], AppStyle.flat),
+    );
+  }
+
+  final AppearanceMode appearance;
+  final AccentPalette accent;
+  final AppStyle style;
+
+  AppSettings copyWith({AppearanceMode? appearance, AccentPalette? accent, AppStyle? style}) =>
+      AppSettings(
+        appearance: appearance ?? this.appearance,
+        accent: accent ?? this.accent,
+        style: style ?? this.style,
+      );
+
+  Map<String, dynamic> toJson() => {
+    'appearance': appearance.name,
+    'accent': accent.name,
+    'style': style.name,
+  };
+}
+
+/// Everything persisted on this device.
+class StoredData {
+  const StoredData({this.account, this.settings = const AppSettings()});
+
+  final Account? account;
+  final AppSettings settings;
+}
+
+abstract class Storage {
+  Future<StoredData> load();
+  Future<void> save(StoredData data);
+}
+
+class MemoryStorage implements Storage {
+  MemoryStorage([this.data = const StoredData()]);
+
+  StoredData data;
+
+  @override
+  Future<StoredData> load() async => data;
+
+  @override
+  Future<void> save(StoredData d) async => data = d;
+}
+
+/// A JSON file in the app's support folder, readable only by the user.
+class FileStorage implements Storage {
+  Future<File> _file() async {
+    final dir = await getApplicationSupportDirectory();
+    await dir.create(recursive: true);
+    return File('${dir.path}/postbox.json');
+  }
+
+  @override
+  Future<StoredData> load() async {
+    try {
+      final f = await _file();
+      if (!await f.exists()) return const StoredData();
+      final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      return StoredData(
+        account: j['account'] == null
+            ? null
+            : Account.fromJson(j['account'] as Map<String, dynamic>),
+        settings: AppSettings.fromJson(j['settings'] as Map<String, dynamic>?),
+      );
+    } on Object {
+      // Keep an unreadable file instead of overwriting it on the next save.
+      try {
+        final f = await _file();
+        if (await f.exists()) await f.rename('${f.path}.corrupt');
+      } on Object {
+        // Nothing more we can do.
+      }
+      return const StoredData();
+    }
+  }
+
+  @override
+  Future<void> save(StoredData data) async {
+    final f = await _file();
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsString(jsonEncode({
+      'account': data.account?.toJson(),
+      'settings': data.settings.toJson(),
+    }));
+    if (!Platform.isWindows) await Process.run('chmod', ['600', tmp.path]);
+    await tmp.rename(f.path);
+  }
+}
