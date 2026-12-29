@@ -29,7 +29,6 @@ String buildExportCsv({required List<Letter> letters, required AppSettings setti
       'style': settings.style.name,
       'letter_font': settings.letterFont.name,
       'letter_background': settings.letterBg.name,
-      'check_for_updates': settings.autoUpdateCheck.toString(),
     }.entries)
       _row(['setting', '', '', '', '', '', e.key, e.value]),
     for (final l in letters)

@@ -66,7 +66,7 @@ class AppController extends ChangeNotifier {
     final u = updater;
     if (u != null && u.canSelfUpdate) {
       unawaited(u.cleanUp());
-      if (settings.autoUpdateCheck) unawaited(checkForUpdate(silent: true));
+      unawaited(checkForUpdate(silent: true));
     }
     if (account != null) {
       await refresh();

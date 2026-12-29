@@ -65,8 +65,8 @@ scripts/install-linux.sh release https://your-server.workers.dev
 
 ## Update
 
-The app checks GitHub for a newer version when it starts (turn this off in **Settings > Updates**).
-When one exists, a banner offers **Update now**: it downloads the release, verifies its SHA-256 checksum,
+The app checks GitHub for a newer version every time it starts (and on **Settings > Updates**).
+Only the version lookup is sent, nothing about you. When one exists, a banner offers **Update now**: it downloads the release, verifies its SHA-256 checksum,
 swaps the program in and restarts. Your letters, key and settings live in a separate folder
 (`~/.local/share/dev.postbox.postbox`), so they are never touched. The previous version is kept until
 the next start, then removed.
@@ -197,3 +197,8 @@ it needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.
 - Linux is the tested desktop platform; the app is Flutter, so Windows and macOS builds are possible but untested and have no self-update.
 
 See `docs/DECISIONS.md` for design choices.
+
+## License
+
+GPL-3.0-or-later. Free to use, study, change and share, and it stays free: anything built from it must
+be released under the same terms. See [LICENSE](LICENSE).

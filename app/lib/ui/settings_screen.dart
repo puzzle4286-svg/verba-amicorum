@@ -309,14 +309,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 16),
             const SettingsHeading('Updates'),
             const SizedBox(height: 4),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.update),
-              title: const Text('Check for updates automatically'),
-              subtitle: const Text('Looks at GitHub when the app starts. Nothing else is sent.'),
-              value: s.autoUpdateCheck,
-              onChanged: (v) => c.updateSettings(s.copyWith(autoUpdateCheck: v)),
-            ),
             if (c.update != null)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -333,7 +325,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: const Text('Check for updates now'),
                 subtitle: Text(
                   c.updater?.canSelfUpdate ?? false
-                      ? 'You have version $appVersion.'
+                      ? 'You have version $appVersion. The app also checks when it starts.'
                       : 'Only a copy made by the install script can update itself.',
                 ),
                 enabled: c.updater?.canSelfUpdate ?? false,

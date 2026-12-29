@@ -87,7 +87,6 @@ class AppSettings {
     this.style = AppStyle.flat,
     this.letterFont = LetterFont.gentium,
     this.letterBg = LetterBg.oldPaper,
-    this.autoUpdateCheck = true,
   });
 
   factory AppSettings.fromJson(Map<String, dynamic>? j) {
@@ -104,7 +103,6 @@ class AppSettings {
       style: pick(AppStyle.values, j?['style'], AppStyle.flat),
       letterFont: pick(LetterFont.values, j?['letterFont'], LetterFont.gentium),
       letterBg: pick(LetterBg.values, j?['letterBg'], LetterBg.oldPaper),
-      autoUpdateCheck: j?['autoUpdateCheck'] as bool? ?? true,
     );
   }
 
@@ -114,16 +112,12 @@ class AppSettings {
   final LetterFont letterFont;
   final LetterBg letterBg;
 
-  /// Look for a new version on GitHub when the app starts.
-  final bool autoUpdateCheck;
-
   AppSettings copyWith({
     AppearanceMode? appearance,
     AccentPalette? accent,
     AppStyle? style,
     LetterFont? letterFont,
     LetterBg? letterBg,
-    bool? autoUpdateCheck,
   }) =>
       AppSettings(
         appearance: appearance ?? this.appearance,
@@ -131,7 +125,6 @@ class AppSettings {
         style: style ?? this.style,
         letterFont: letterFont ?? this.letterFont,
         letterBg: letterBg ?? this.letterBg,
-        autoUpdateCheck: autoUpdateCheck ?? this.autoUpdateCheck,
       );
 
   Map<String, dynamic> toJson() => {
@@ -140,7 +133,6 @@ class AppSettings {
     'style': style.name,
     'letterFont': letterFont.name,
     'letterBg': letterBg.name,
-    'autoUpdateCheck': autoUpdateCheck,
   };
 }
 
