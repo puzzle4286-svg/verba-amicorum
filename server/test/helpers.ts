@@ -41,8 +41,8 @@ export async function newRecipient() {
 export async function makeInvite(code = "ABCD-EFGH-JKMN", expiresAt = Date.now() + 30 * 86_400_000) {
   const hash = await sha256Hex(code.replace(/-/g, ""));
   await ((env as any).DB as D1Database)
-    .prepare("INSERT INTO invites (code_hash, expires_at) VALUES (?1, ?2)")
-    .bind(hash, expiresAt)
+    .prepare("INSERT INTO invites (code_hash, expires_at, code, created_at) VALUES (?1, ?2, ?3, ?4)")
+    .bind(hash, expiresAt, code, Date.now())
     .run();
   return code;
 }

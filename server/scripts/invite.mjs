@@ -3,7 +3,7 @@
 //   npm run invite -- 5            # five codes
 //   npm run invite -- 3 --days 7   # expire after 7 days
 //   npm run invite -- --local      # on the local dev database
-// Only a hash of each code is stored, so the code is shown here once and can't be looked up later.
+// The code is kept (readable, until it is used) so the admin page can list it; its hash is what the server checks.
 import { createHash, randomInt } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
@@ -27,7 +27,10 @@ const hash = (code) => createHash("sha256").update(code.replace(/-/g, "")).diges
 
 const codes = Array.from({ length: count }, makeCode);
 const expires = Date.now() + days * 86_400_000;
-const sql = `INSERT INTO invites (code_hash, expires_at) VALUES ${codes.map((c) => `('${hash(c)}', ${expires})`).join(", ")}`;
+const now = Date.now();
+const sql = `INSERT INTO invites (code_hash, expires_at, code, created_at) VALUES ${codes
+  .map((c) => `('${hash(c)}', ${expires}, '${c}', ${now})`)
+  .join(", ")}`;
 
 execFileSync("npx", ["wrangler", "d1", "execute", "verba-amicorum", local ? "--local" : "--remote", "--command", sql], {
   stdio: ["ignore", "ignore", "inherit"],

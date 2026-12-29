@@ -32,8 +32,9 @@ Deviations from the house UI guide and other choices worth remembering.
   opened letters older than that live only on the devices that downloaded them (CSV export/import moves them).
 - **Week count on the mailbox row.** So letters can be deleted without losing the weekly cap or the
   one-a-day limit.
-- **One-time invites, hashed.** The admin is the gatekeeper for the free tier; a leaked database reveals no
-  usable codes.
+- **One-time invites, readable until used.** The admin is the gatekeeper for the free tier. Unused codes are
+  stored readable so the admin page can list and hand them out (a leaked database would reveal unused codes,
+  which only create an empty mailbox); the server checks a hash, and wipes the code when it is used.
 - **Updates from GitHub Releases, in place.** The app downloads the release tarball, checks its SHA-256
   against the file published next to it, and swaps the install folder by renaming. User data lives in the
   app's data folder (`dev.verba.amicorum`), so an update never touches it. Only copies made by the install

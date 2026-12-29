@@ -113,6 +113,22 @@ class SiteApi {
     return [for (final m in body['mailboxes'] as List<dynamic>) AdminMailbox.fromJson(m as Map<String, dynamic>)];
   }
 
+  Future<List<AdminInvite>> adminInvites(String token) async {
+    final body = await _send('GET', '/api/admin/invites', null, token);
+    return [for (final i in body['invites'] as List<dynamic>) AdminInvite.fromJson(i as Map<String, dynamic>)];
+  }
+
+  /// Makes [count] new one-use codes that last [days] days. Returns them.
+  Future<List<String>> adminCreateInvites(String token, {required int count, required int days}) async {
+    final body = await _send('POST', '/api/admin/invites', {'count': count, 'days': days}, token);
+    return (body['codes'] as List<dynamic>).cast<String>();
+  }
+
+  Future<void> adminSetGivenOut(String token, int id, bool givenOut) =>
+      _send('POST', '/api/admin/invites/$id/given', {'givenOut': givenOut}, token);
+
+  Future<void> adminDeleteInvite(String token, int id) => _send('DELETE', '/api/admin/invites/$id', null, token);
+
   Future<void> adminDelete(String token, String id) => _send('DELETE', '/api/admin/mailboxes/$id', null, token);
 
   Future<Map<String, dynamic>> _send(String method, String path, [Map<String, Object>? body, String? adminToken]) async {
@@ -181,4 +197,38 @@ class AdminLetter {
   final DateTime receivedAt;
   final DateTime? openedAt;
   final String encrypted;
+}
+
+/// A one-use code for creating a mailbox.
+class AdminInvite {
+  const AdminInvite({
+    required this.id,
+    required this.code,
+    required this.createdAt,
+    required this.expiresAt,
+    required this.givenOut,
+    required this.usedAt,
+  });
+
+  factory AdminInvite.fromJson(Map<String, dynamic> j) => AdminInvite(
+    id: j['id'] as int,
+    code: j['code'] as String?,
+    createdAt: j['createdAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['createdAt'] as int),
+    expiresAt: DateTime.fromMillisecondsSinceEpoch(j['expiresAt'] as int),
+    givenOut: j['givenOut'] as bool,
+    usedAt: j['usedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['usedAt'] as int),
+  );
+
+  final int id;
+
+  /// Null once used, or if it was made before codes were kept.
+  final String? code;
+  final DateTime? createdAt;
+  final DateTime expiresAt;
+
+  /// Whether you handed it to someone (your own note; the server does not check).
+  final bool givenOut;
+
+  /// When the code was used to create a mailbox.
+  final DateTime? usedAt;
 }

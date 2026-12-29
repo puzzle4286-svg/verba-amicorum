@@ -63,7 +63,7 @@ Only what it needs, and nothing longer:
   or not you opened it. Your devices download it meanwhile. Then a daily job deletes it.
 - On your mailbox row: public key, hashed token, code, the week's letter count, the day the last letter
   opens, and your look (theme, accent, font, background). No sender names, no text, no history.
-- Invite codes, as hashes, until used or expired. Rate-limit counters keyed by a salted hash of the
+- Invite codes: readable until used, then only their dates (see the admin page below). Rate-limit counters keyed by a salted hash of the
   visitor's IP, deleted within two days. A daily job cleans up.
 
 ## Overview of mailboxes (admin page)
@@ -80,3 +80,10 @@ npx wrangler secret put ADMIN_TOKEN < .admin-token
 ```
 
 Paste the token from `.admin-token` into the page. Without the secret the page's API does not exist.
+
+### Invite codes on the admin page
+
+The admin page makes invite codes, lists them, and lets you mark each as given out (your own note; the
+server does not check it). An unused code is stored readable so it can be shown; when it is used the code
+is wiped and only the dates stay (made, activated). Unused codes are deleted a week after they expire,
+used ones after half a year. `npm run invite` makes codes the same way.

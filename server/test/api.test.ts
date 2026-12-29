@@ -46,7 +46,9 @@ describe("invite codes", () => {
     const ok = await post("/api/mailboxes", { publicKey: pk, inviteCode: " qwer tyup asdf " });
     expect(ok.status).toBe(201);
     expect(((await ok.json()) as any).id).toMatch(/^[a-z0-9]{12}$/);
-    expect(await count("invites")).toBe(0); // nothing kept once used
+    // Kept as a record of when it was used, but the code itself is wiped.
+    const used = await db().prepare("SELECT code, used_at FROM invites").first<any>();
+    expect([used.code, used.used_at]).toEqual([null, START]);
 
     const again = await post("/api/mailboxes", { publicKey: pk, inviteCode: code });
     expect(again.status).toBe(403);
@@ -57,12 +59,6 @@ describe("invite codes", () => {
     const pk = (await newRecipient()).publicKey;
     const code = await makeInvite("OLDO-LDOL-DOLD", START - 1);
     expect(await err(await post("/api/mailboxes", { publicKey: pk, inviteCode: code }))).toBe("bad_invite_code");
-  });
-
-  it("only stores a hash of the code", async () => {
-    await makeInvite("HASH-ONLY-CODE");
-    const row = await db().prepare("SELECT * FROM invites").first<any>();
-    expect(JSON.stringify(row)).not.toContain("HASH");
   });
 
   it("rejects a malformed public key without spending the code", async () => {
@@ -413,6 +409,38 @@ describe("the server owner's overview", () => {
     expect((await admin("/mailboxes", { ip }, "test-admin-token")).status).toBe(429);
   });
 
+  it("makes invite codes that work once, and shows given-out and used state", async () => {
+    const made = await admin("/invites", { method: "POST", body: JSON.stringify({ count: 2, days: 10 }) });
+    expect(made.status).toBe(201);
+    const { codes } = (await made.json()) as { codes: string[] };
+    expect(codes).toHaveLength(2);
+    expect(codes[0]).toMatch(/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/);
+
+    const list = async () => ((await (await admin("/invites")).json()) as any).invites;
+    let [first, second] = await list();
+    expect([first.givenOut, first.usedAt, second.expiresAt]).toEqual([false, null, START + 10 * DAY]);
+    expect(codes).toContain(first.code);
+
+    // Mark one as given out, and back.
+    await admin(`/invites/${first.id}/given`, { method: "POST", body: JSON.stringify({ givenOut: true }) });
+    expect((await list()).find((i: any) => i.id === first.id).givenOut).toBe(true);
+    expect((await admin(`/invites/${first.id}/given`, { method: "POST", body: JSON.stringify({ givenOut: "x" }) })).status).toBe(400);
+
+    // Using it in the app activates it: the code disappears, the date stays.
+    vi.setSystemTime(START + DAY);
+    const pk = (await newRecipient()).publicKey;
+    expect((await post("/api/mailboxes", { publicKey: pk, inviteCode: first.code })).status).toBe(201);
+    const after = (await list()).find((i: any) => i.id === first.id);
+    expect([after.code, after.usedAt]).toEqual([null, START + DAY]);
+    expect((await post("/api/mailboxes", { publicKey: pk, inviteCode: first.code })).status).toBe(403);
+
+    // Deleting one revokes it.
+    expect((await admin(`/invites/${second.id}`, { method: "DELETE" })).status).toBe(200);
+    expect(await post("/api/mailboxes", { publicKey: pk, inviteCode: second.code }).then(err)).toBe("bad_invite_code");
+    expect((await admin(`/invites/${second.id}`, { method: "DELETE" })).status).toBe(404);
+    expect((await admin("/invites", {}, "wrong")).status).toBe(401);
+  });
+
   it("checks in at most every ten minutes", async () => {
     const a = await registerMailbox();
     await api("/api/me", { token: a.token });
@@ -464,7 +492,8 @@ describe("keeping nothing we don't need", () => {
     vi.setSystemTime(START + 12 * DAY); // Saturday of the next week
     await prune(env as any, Date.now());
     expect(await count("letters")).toBe(1); // still within "this week and the next"
-    expect(await count("invites")).toBe(0); // expired
+    const unused = await db().prepare("SELECT COUNT(*) AS n FROM invites WHERE used_at IS NULL").first<{ n: number }>();
+    expect(unused!.n).toBe(0); // expired more than a week ago (the used one stays, as dates only)
     expect(await count("rate_limits")).toBe(0);
 
     vi.setSystemTime(START + 14 * DAY); // Monday, two weeks on

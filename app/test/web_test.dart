@@ -151,6 +151,8 @@ void main() {
   testWidgets('/admin lists mailboxes, marks the inactive ones, and deletes after a confirmation', (t) async {
     final now = DateTime.now();
     final deleted = <String>[];
+    final created = <Map<String, dynamic>>[];
+    final given = <Map<String, dynamic>>[];
     final client = MockClient((req) async {
       http.Response json(Object body, [int status = 200]) =>
           http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
@@ -160,6 +162,22 @@ void main() {
         return json({'ok': true});
       }
       int ms(DateTime d) => d.millisecondsSinceEpoch;
+      if (req.url.path == '/api/admin/invites' && req.method == 'POST') {
+        created.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return json({'codes': ['NEWC-ODEX-XXXX']}, 201);
+      }
+      if (req.url.path.endsWith('/given')) {
+        given.add(jsonDecode(req.body) as Map<String, dynamic>);
+        return json({'ok': true});
+      }
+      if (req.url.path == '/api/admin/invites') {
+        return json({
+          'invites': [
+            {'id': 3, 'code': 'ABCD-EFGH-JKMN', 'createdAt': ms(now), 'expiresAt': ms(now.add(const Duration(days: 9))), 'givenOut': false, 'usedAt': null},
+            {'id': 2, 'code': null, 'createdAt': ms(now), 'expiresAt': ms(now.add(const Duration(days: 9))), 'givenOut': true, 'usedAt': ms(DateTime(2027, 1, 5, 14, 30))},
+          ],
+        });
+      }
       return json({
         'mailboxes': [
           {
@@ -205,6 +223,20 @@ void main() {
     expect(find.textContaining('last seen 3 hours ago'), findsOneWidget);
     expect(find.textContaining('Inactive · created 40 days ago'), findsOneWidget);
 
+    // Invite codes: an unused one is shown, a used one shows when it was activated.
+    expect(find.text('ABCD-EFGH-JKMN'), findsOneWidget);
+    expect(find.textContaining('Not used yet'), findsOneWidget);
+    expect(find.text('Activated 2027-01-05 14:30'), findsOneWidget);
+    await t.tap(find.byType(Switch).first);
+    await t.pumpAndSettle();
+    expect(given, [{'givenOut': true}]);
+    await t.enterText(find.byKey(const Key('invite-count')), '3');
+    await t.enterText(find.byKey(const Key('invite-days')), '7');
+    await t.tap(find.text('Create'));
+    await t.pumpAndSettle();
+    expect(created, [{'count': 3, 'days': 7}]);
+
+    await t.scrollUntilVisible(find.textContaining('bbbbbbbb'), 200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.textContaining('bbbbbbbb'));
     await t.pumpAndSettle();
     await t.tap(find.text('Delete mailbox'));

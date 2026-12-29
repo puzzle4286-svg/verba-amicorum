@@ -59,6 +59,29 @@ scripts/install-linux.sh dev                      # a Dev app with an offline de
 then `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow publishes the Linux build, its checksum and
 `install.sh`. Design notes: [docs/DECISIONS.md](docs/DECISIONS.md), protocol: [docs/PROTOCOL.md](docs/PROTOCOL.md).
 
+## Privacy
+
+What is collected, and nothing else. There are no accounts with email or phone, no cookies, no analytics, no ads, no outside fonts.
+
+**A guest who writes a letter**
+- The message and name are encrypted in their browser before they leave it; the server never sees the text.
+- Their IP address is used for rate limits only, as a salted hash (IPv6 grouped by /64) with counters, deleted within two days. It is not kept with the letter.
+- Cloudflare Turnstile (the human check) gets the guest's IP and browser details, under [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/). Nothing else on the site loads from other hosts.
+
+**The server keeps, per mailbox**
+- The public key, a hash of the secret token, the recipient code, the owner's time zone as an offset (like `+60` minutes, no place name), and when the app last checked in.
+- The look you chose (theme, accent, font, background), shown on your sending page.
+- Counters: letters this week, and which day the next letter shows.
+- Each letter, encrypted, with when it arrived and when it was shown. Deleted by the end of the week after it arrived (7 to 14 days).
+- Invite codes: the code until it is used, then only when it was made, given out and used.
+
+The server does **not** keep names, emails, message text, sender names, or sender IP addresses. Because the server is on Cloudflare, Cloudflare sees every request to it as the host does (IP address, time, URL), like any hosted website. The server owner can see, on a private admin page, which mailboxes exist, when each was last used, and letters as encrypted text; never the text itself.
+
+**The app on your computer**
+- Keeps your private key, token, settings and every letter you have been shown, in its data folder. Nothing is sent to anyone else.
+- Talks to your server (letters, your time zone offset, which letters were shown, your look) and to GitHub to check for a new version (GitHub sees your IP). No telemetry.
+- The backup key and CSV export stay on your device unless you move them. The CSV never contains keys.
+
 ## Limits
 
 - The server serves the website's code, so whoever runs it could alter the page. You run it, so that is you.

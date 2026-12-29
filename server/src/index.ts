@@ -1,4 +1,11 @@
-import { deleteMailbox, listMailboxes } from "./admin";
+import {
+  createInvites,
+  deleteInvite,
+  deleteMailbox,
+  listInvites,
+  listMailboxes,
+  markGivenOut,
+} from "./admin";
 import { parseStyle, readStyle } from "./style";
 import { HOUR, checkPost, clientKey, hit, prune, verifyTurnstile } from "./security";
 import { DAY, clampOffset, localDay, nextWeekStartUtc, weekIndex } from "./time";
@@ -87,12 +94,12 @@ async function createMailbox(req: Request, env: Env, now: number) {
   const linkId = newId();
   const token = b64url(randomBytes(32));
   // One transaction: the mailbox is created only if the code is valid, and the code is then
-  // deleted, so it works exactly once even if two requests race.
+  // marked used, so it works exactly once even if two requests race.
   const [created] = await env.DB.batch([
     env.DB.prepare(
       `INSERT INTO mailboxes (id, link_id, public_key, token_hash, tz_offset, weekly_capacity, created_at)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-       WHERE EXISTS (SELECT 1 FROM invites WHERE code_hash = ?8 AND expires_at > ?7)`,
+       WHERE EXISTS (SELECT 1 FROM invites WHERE code_hash = ?8 AND expires_at > ?7 AND used_at IS NULL)`,
     ).bind(
       id,
       linkId,
@@ -103,7 +110,8 @@ async function createMailbox(req: Request, env: Env, now: number) {
       now,
       codeHash,
     ),
-    env.DB.prepare("DELETE FROM invites WHERE code_hash = ?1 AND changes() > 0").bind(codeHash),
+    // Keep the row (without the code) so the owner can see when it was used.
+    env.DB.prepare("UPDATE invites SET used_at = ?2, code = NULL WHERE code_hash = ?1 AND changes() > 0").bind(codeHash, now),
   ]);
   if (!created.meta.changes) throw new HttpError(403, "bad_invite_code");
   return json({ id: linkId, token }, 201);
@@ -314,6 +322,14 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (pathname === "/api/admin/mailboxes" && method === "GET") return listMailboxes(req, env, now);
   if ((m = /^\/api\/admin\/mailboxes\/([A-Za-z0-9_-]{1,64})$/.exec(pathname)) && method === "DELETE") {
     return deleteMailbox(req, env, m[1], now);
+  }
+  if (pathname === "/api/admin/invites" && method === "GET") return listInvites(req, env, now);
+  if (pathname === "/api/admin/invites" && method === "POST") return createInvites(req, env, now);
+  if ((m = /^\/api\/admin\/invites\/(\d{1,12})\/given$/.exec(pathname)) && method === "POST") {
+    return markGivenOut(req, env, Number(m[1]), now);
+  }
+  if ((m = /^\/api\/admin\/invites\/(\d{1,12})$/.exec(pathname)) && method === "DELETE") {
+    return deleteInvite(req, env, Number(m[1]), now);
   }
   throw new HttpError(404, "not_found");
 }
