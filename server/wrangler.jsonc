@@ -1,28 +1,29 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "postbox",
-  "main": "src/index.ts",
-  "compatibility_date": "2026-08-01",
-  // The website (public/) and the API (/api/*) are served by this one Worker.
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      // Replace with the id printed by `wrangler d1 create postbox` (see README).
-      "database_name": "postbox",
-      "database_id": "00000000-0000-0000-0000-000000000000",
-      "migrations_dir": "migrations"
-    }
-  ],
-  "vars": {
-    // Letters a mailbox accepts per calendar week (Mon-Sun, owner's time zone).
-    "WEEKLY_CAPACITY": "7"
-  }
-  // Optional secret: `wrangler secret put INVITE_CODE`. When set, the app
-  // must send this code to create a mailbox (keeps strangers off your account).
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "postbox",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-08-01",
+	// The website (public/) and the API (/api/*) are served by this one Worker.
+	"assets": {
+		"directory": "./public",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": [
+			"/api/*"
+		]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "postbox",
+			"database_id": "046e4b75-7a34-4140-abf8-63692b8155c5",
+			"migrations_dir": "migrations"
+		}
+	],
+	"vars": {
+		// Letters a mailbox accepts per calendar week (Mon-Sun, owner's time zone).
+		"WEEKLY_CAPACITY": "7"
+	}
+	// Optional secret: `wrangler secret put INVITE_CODE`. When set, the app
+	// must send this code to create a mailbox (keeps strangers off your account).
 }

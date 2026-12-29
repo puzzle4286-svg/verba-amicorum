@@ -31,7 +31,8 @@ npx wrangler login
 npx wrangler d1 create postbox
 ```
 
-Copy the `database_id` it prints into `server/wrangler.jsonc`, then:
+Copy the `database_id` it prints into `server/wrangler.jsonc`. If Wrangler offers to add the
+binding for you, answer **n** (the config already has it, named `DB`). Then:
 
 ```bash
 npm run migrate:remote
