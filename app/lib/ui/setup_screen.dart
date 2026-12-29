@@ -87,7 +87,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   Text('Postbox', style: text.headlineSmall?.copyWith(color: scheme.primary)),
                   const SizedBox(height: 8),
                   Text(
-                    'Get a private link. People can leave you a short letter, '
+                    'Get a private code and link. People can leave you a short letter, '
                     'and you open one letter a day.',
                     style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                   ),
@@ -104,9 +104,13 @@ class _SetupScreenState extends State<SetupScreen> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _invite,
+                    textCapitalization: TextCapitalization.characters,
+                    autocorrect: false,
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
-                      labelText: 'Invite code (optional)',
+                      labelText: 'Invite code',
+                      hintText: 'e.g. ABCD-EFGH-JKMN',
+                      helperText: 'One-time code from whoever runs the server. It works once.',
                     ),
                   ),
                   const SizedBox(height: 24),

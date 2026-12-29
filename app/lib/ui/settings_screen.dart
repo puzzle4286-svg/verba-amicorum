@@ -20,20 +20,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   AppController get c => widget.controller;
 
+  Future<void> _reset() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Reset your mailbox?'),
+        content: const Text(
+          'This deletes every letter: the ones waiting and the ones you already '
+          'opened. It cannot be undone. You get a new code and link, and the old '
+          'ones stop working. Your invite is not used up.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete all letters'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) await c.resetMailbox();
+  }
+
   Future<void> _newLink() async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Make a new link?'),
+        title: const Text('Make a new code and link?'),
         content: const Text(
-          'The current link stops working right away, so anyone who has it can no '
-          'longer write to you. Letters you already received are kept. Use this if '
-          'your link ends up somewhere it should not be.',
+          'Your current code and link stop working right away, so anyone who has '
+          'them can no longer write to you. Letters you already received are kept. '
+          'Use this if your code ends up somewhere it should not be.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Make new link')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Make new code')),
         ],
       ),
     );
@@ -47,9 +74,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         scrollable: true,
         title: const Text('Forget this mailbox?'),
         content: const Text(
-          'This removes the mailbox and its key from this device. Your letters '
-          'stay on the server, but nobody can read them without the backup key. '
-          'Copy the backup key first if you want to keep them.',
+          'This removes the mailbox, its key and every letter you already opened '
+          'from this device. Letters not yet opened stay on the server and can '
+          'be read again if you restore with the backup key. Copy the backup key first.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
@@ -159,6 +186,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 12),
             ListTile(
               contentPadding: EdgeInsets.zero,
+              title: const Text('Your code'),
+              subtitle: Text(a.code),
+              trailing: IconButton(
+                tooltip: 'Copy code',
+                icon: const Icon(Icons.copy),
+                onPressed: () => copyText(context, a.code, 'Code copied'),
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
               title: const Text('Your link'),
               subtitle: Text(a.link),
               trailing: IconButton(
@@ -176,10 +213,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('New link'),
-              subtitle: const Text('Replace your link if it got out. The old one stops working.'),
+              title: const Text('New code and link'),
+              subtitle: const Text('Replace them if they got out. Your letters are kept.'),
               trailing: IconButton(
-                tooltip: 'Make a new link',
+                tooltip: 'Make a new code and link',
                 icon: const Icon(Icons.link),
                 onPressed: c.busy ? null : _newLink,
               ),
@@ -188,9 +225,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               title: const Text('Backup key'),
               subtitle: const Text(
-                'Lets you read your letters on a new device. Keep it private: '
-                'anyone with it can read them. If you lose both this device and '
-                'the key, your letters are gone.',
+                'Brings your mailbox back on a new device. Letters you already opened '
+                'are saved on this device only, so they are not in it. Keep it private.',
               ),
               trailing: IconButton(
                 tooltip: 'Copy backup key',
@@ -199,6 +235,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: scheme.error),
+                onPressed: c.busy ? null : _reset,
+                icon: const Icon(Icons.restart_alt),
+                label: const Text('Reset mailbox and delete all letters'),
+              ),
+            ),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -215,8 +260,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.info_outline),
               title: const Text('Postbox'),
               subtitle: const Text(
-                'Version $appVersion\nLetters are encrypted before they leave '
-                'the sender, and only this device can read them.',
+                'Version $appVersion\nLetters are encrypted before they leave the sender. '
+                'The server deletes each one once this device has saved it.',
               ),
             ),
           ],

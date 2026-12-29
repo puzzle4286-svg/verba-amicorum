@@ -1,8 +1,7 @@
 import { SELF } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { encryptLetter } from "../public/crypto.js";
-import { solve } from "../public/pow.js";
-import { b64urlDecode, b64urlEncode } from "../public/crypto.js";
+import { b64urlDecode, b64urlEncode, encryptLetter } from "../public/crypto.js";
+import { sha256Hex } from "../src/util";
 
 let ipCounter = 0;
 /** A fresh client address, so tests don't trip the per-client limits by accident. */
@@ -38,25 +37,41 @@ export async function newRecipient() {
   return { privateKey: kp.privateKey, publicKey: b64urlEncode(pub) };
 }
 
+/** The admin side: a one-time invite code, stored hashed like scripts/invite.mjs does. */
+export async function makeInvite(code = "ABCD-EFGH-JKMN", expiresAt = Date.now() + 30 * 86_400_000) {
+  const hash = await sha256Hex(code.replace(/-/g, ""));
+  await ((env as any).DB as D1Database)
+    .prepare("INSERT INTO invites (code_hash, expires_at) VALUES (?1, ?2)")
+    .bind(hash, expiresAt)
+    .run();
+  return code;
+}
+
+let inviteCounter = 0;
+const freshCode = () => {
+  const n = String(++inviteCounter).padStart(4, "0").replace(/0/g, "A").replace(/1/g, "B");
+  return `AAAA-BBBB-${n}`;
+};
+
 export async function registerMailbox(tz = 0, publicKey?: string) {
   const pk = publicKey ?? (await newRecipient()).publicKey;
-  const r = await post("/api/mailboxes", { publicKey: pk, tzOffset: tz });
+  const code = await makeInvite(freshCode());
+  const r = await post("/api/mailboxes", { publicKey: pk, tzOffset: tz, inviteCode: code });
   const body = (await r.json()) as { id: string; token: string };
   return { ...body, publicKey: pk };
 }
 
-/** Does what the website does: challenge, work, encrypt, post. Returns the response. */
+let tokenCounter = 0;
+
+/** Does what the website does: pass the human check, encrypt, post. Returns the response. */
 export async function sendLetter(
   mb: { id: string; publicKey: string },
   text = "hello",
   name = "Sam",
   ip: string = freshIp(),
+  captcha = `good-token-${++tokenCounter}`,
 ) {
-  const ch = await api(`/api/m/${mb.id}/challenge`, { ip });
-  if (!ch.ok) return ch;
-  const c = (await ch.json()) as { id: string; salt: string; bits: number };
-  const pow = { id: c.id, counter: await solve(c.salt, c.bits) };
-  const body = { ...(await encryptLetter(mb.publicKey, text, name)), pow };
+  const body = { ...(await encryptLetter(mb.publicKey, text, name)), captcha };
   return post(`/api/m/${mb.id}/letters`, body, { ip });
 }
 
@@ -85,6 +100,6 @@ export async function decryptLetter(
 export async function resetDb() {
   const db = (env as any).DB as D1Database;
   await db.batch(
-    ["letters", "mailboxes", "rate_limits", "challenges"].map((t) => db.prepare(`DELETE FROM ${t}`)),
+    ["letters", "mailboxes", "rate_limits", "invites"].map((t) => db.prepare(`DELETE FROM ${t}`)),
   );
 }

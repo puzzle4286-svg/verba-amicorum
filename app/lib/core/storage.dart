@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../theme/app_theme.dart';
 import 'crypto.dart';
+import 'letter.dart';
 
 /// This device's mailbox. The private key never leaves the device except in
 /// a backup code the user copies themselves.
@@ -36,6 +37,9 @@ class Account {
 
   /// The link people open to write to you.
   String get link => '$serverUrl/m/$id';
+
+  /// The same thing as a short code people can type on the website: ABCD-EFGH-JKMN.
+  String get code => formatCode(id);
 
   Map<String, dynamic> toJson() => {
     'serverUrl': serverUrl,
@@ -70,6 +74,10 @@ class Account {
     );
   }
 }
+
+/// 'abcdefghjkmn' -> 'ABCD-EFGH-JKMN'.
+String formatCode(String id) =>
+    id.toUpperCase().replaceAllMapped(RegExp(r'(.{4})(?=.)'), (m) => '${m[1]}-');
 
 class AppSettings {
   const AppSettings({
@@ -113,10 +121,17 @@ class AppSettings {
 
 /// Everything persisted on this device.
 class StoredData {
-  const StoredData({this.account, this.settings = const AppSettings()});
+  const StoredData({
+    this.account,
+    this.settings = const AppSettings(),
+    this.letters = const [],
+  });
 
   final Account? account;
   final AppSettings settings;
+
+  /// Opened letters, newest first. They live only here.
+  final List<Letter> letters;
 }
 
 abstract class Storage {
@@ -155,6 +170,10 @@ class FileStorage implements Storage {
             ? null
             : Account.fromJson(j['account'] as Map<String, dynamic>),
         settings: AppSettings.fromJson(j['settings'] as Map<String, dynamic>?),
+        letters: [
+          for (final l in (j['letters'] as List<dynamic>? ?? const []))
+            Letter.fromJson(l as Map<String, dynamic>),
+        ],
       );
     } on Object {
       // Keep an unreadable file instead of overwriting it on the next save.
@@ -175,6 +194,7 @@ class FileStorage implements Storage {
     await tmp.writeAsString(jsonEncode({
       'account': data.account?.toJson(),
       'settings': data.settings.toJson(),
+      'letters': [for (final l in data.letters) l.toJson()],
     }));
     if (!Platform.isWindows) await Process.run('chmod', ['600', tmp.path]);
     await tmp.rename(f.path);

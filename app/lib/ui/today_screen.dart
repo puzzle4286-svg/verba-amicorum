@@ -64,7 +64,7 @@ class TodayScreen extends StatelessWidget {
                   ],
                   if (status != null) _WeekMeter(capacity: status.capacity, count: status.weekCount),
                   const SizedBox(height: 24),
-                  _LinkCard(link: c.account!.link),
+                  _LinkCard(code: c.account!.code, link: c.account!.link, site: c.account!.serverUrl),
                 ],
               ),
             ),
@@ -204,13 +204,16 @@ class _WeekMeter extends StatelessWidget {
 }
 
 class _LinkCard extends StatelessWidget {
-  const _LinkCard({required this.link});
+  const _LinkCard({required this.code, required this.link, required this.site});
 
+  final String code;
   final String link;
+  final String site;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -218,17 +221,33 @@ class _LinkCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Your link', style: theme.textTheme.titleMedium),
+            Text('Your code', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             SelectableText(
-              link,
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              code,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: theme.colorScheme.primary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
+            const SizedBox(height: 4),
+            Text('People type it at $site, or open your link.', style: muted),
             const SizedBox(height: 12),
-            FilledButton.tonalIcon(
-              onPressed: () => copyText(context, link, 'Link copied'),
-              icon: const Icon(Icons.copy),
-              label: const Text('Copy link'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => copyText(context, code, 'Code copied'),
+                  icon: const Icon(Icons.copy),
+                  label: const Text('Copy code'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => copyText(context, link, 'Link copied'),
+                  icon: const Icon(Icons.link),
+                  label: const Text('Copy link'),
+                ),
+              ],
             ),
           ],
         ),

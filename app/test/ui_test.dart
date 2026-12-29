@@ -17,6 +17,7 @@ void main() {
     await pumpApp(tester, AppController(MemoryStorage(), httpClient: FakeServer().client));
     expect(find.text('Create my mailbox'), findsOneWidget);
     expect(find.text('Restore from backup key'), findsOneWidget);
+    expect(find.text('Invite code'), findsOneWidget);
   });
 
   // Desktop windows can be short and wide: no overflow at 900 x 408.
@@ -49,6 +50,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.scrollUntilVisible(find.text('Backup key'), 100);
       expect(find.text('Backup key'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Reset mailbox and delete all letters'), 100);
+      expect(find.text('Reset mailbox and delete all letters'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

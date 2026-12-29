@@ -3,14 +3,12 @@ export interface Env {
   ASSETS: Fetcher;
   /** Letters per mailbox per week. Default 7. */
   WEEKLY_CAPACITY?: string;
-  /** Leading zero bits the sending page must find. Default 16 (~65k hashes). */
-  POW_BITS?: string;
-  /** Letters one client may send to one mailbox per day. Default 2. */
-  PER_IP_DAILY?: string;
-  /** Most mailboxes this deployment will ever create. Default 25. */
-  MAX_MAILBOXES?: string;
-  /** Optional secret: required to create a mailbox when set. */
-  INVITE_CODE?: string;
+  /** Days a letter may wait on the server before it is deleted. Default 30. */
+  LETTER_TTL_DAYS?: string;
+  /** Turnstile public site key (shown to the sending page). */
+  TURNSTILE_SITE_KEY?: string;
+  /** Turnstile secret key (`wrangler secret put TURNSTILE_SECRET`). Letters are refused without it. */
+  TURNSTILE_SECRET?: string;
 }
 
 export class HttpError extends Error {
@@ -53,6 +51,9 @@ export async function sha256Hex(text: string): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** Invite codes are typed by people: ignore case, dashes and spaces. */
+export const normalizeInvite = (s: unknown) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 const MAX_BODY = 4096;
 

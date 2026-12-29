@@ -15,13 +15,29 @@
 
     <section id="loading" aria-live="polite"><p class="muted">Opening mailbox…</p></section>
 
+    <!-- Home: type a recipient's code, or open their link. -->
     <section id="landing" hidden>
-      <p>Postbox is a tiny private mailbox. You need a personal link to leave a letter.</p>
-      <p class="muted">Ask the person you want to write to for their link.</p>
+      <p>Leave a short letter in someone's private mailbox. Enter their code.</p>
+      <form id="codeForm" autocomplete="off">
+        <label>
+          <span>Recipient's code</span>
+          <input id="code" type="text" inputmode="text" autocapitalize="characters" spellcheck="false"
+                 maxlength="20" placeholder="ABCD-EFGH-JKMN" required>
+        </label>
+        <button type="submit">Continue</button>
+        <p id="codeError" class="error" role="alert" hidden></p>
+      </form>
+      <p class="muted">Ask the person for their code or link.</p>
     </section>
 
     <form id="form" hidden autocomplete="off">
       <p class="muted">Leave a short letter. It is locked in your browser and only the owner of this mailbox can read it.</p>
+
+      <div class="meter" aria-live="polite">
+        <div class="meter-label"><span>Letters this week</span><span class="num"><span id="countNow">0</span> of <span id="countMax">7</span></span></div>
+        <div class="bar"><div id="barFill"></div></div>
+      </div>
+
       <label>
         <span>Your message</span>
         <textarea id="message" rows="3" maxlength="50" required placeholder="Say something nice"></textarea>
@@ -32,14 +48,19 @@
         <input id="name" type="text" maxlength="15" placeholder="e.g. Sam">
         <small class="count"><span id="nameCount">0</span> / 15</small>
       </label>
-      <button id="send" type="submit">Send letter</button>
+
+      <div id="captcha" aria-label="Human check"></div>
+
+      <button id="send" type="submit" disabled>Send letter</button>
       <p id="working" class="muted" hidden aria-live="polite">Locking and sending your letter…</p>
       <p id="error" class="error" role="alert" hidden></p>
     </form>
 
     <section id="full" hidden>
       <h2>This mailbox is full</h2>
-      <p>No more letters fit this week. Try again <span id="resets">next week</span>.</p>
+      <p>It already has all <span id="fullMax">7</span> letters it takes in a week. Come back next week
+        (<span id="resets">after Monday</span>) to send more.</p>
+      <p class="muted">Each mailbox takes a limited number of letters a week so the owner can read them one a day.</p>
     </section>
 
     <section id="paused" hidden>
@@ -50,11 +71,14 @@
     <section id="sent" hidden>
       <h2>Letter sent</h2>
       <p>It was encrypted on your device. Only the owner can read it, one letter a day.</p>
+      <p class="muted"><span id="sentLeft"></span></p>
+      <p><a href="/">Write to someone else</a></p>
     </section>
 
     <section id="missing" hidden>
-      <h2>Mailbox not found</h2>
-      <p class="muted">Check the link and try again.</p>
+      <h2>Code not found</h2>
+      <p class="muted">Check the code and try again. It may have been replaced by its owner.</p>
+      <p><a href="/">Enter another code</a></p>
     </section>
   </main>
   <script type="module" src="/send.js"></script>

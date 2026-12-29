@@ -1,4 +1,4 @@
-import { HOUR, checkPost, clientKey, hit, issueChallenge, prune, verifyPow } from "./security";
+import { HOUR, checkPost, clientKey, hit, prune, verifyTurnstile } from "./security";
 import { DAY, clampOffset, dayStartUtc, nextWeekStartUtc, weekIndex } from "./time";
 import {
   Env,
@@ -6,6 +6,7 @@ import {
   b64url,
   intVar,
   json,
+  normalizeInvite,
   randomBytes,
   readJson,
   sha256Hex,
@@ -20,6 +21,7 @@ const B64_RE = /^[A-Za-z0-9_-]+$/;
 const LEN_PUBKEY = 43; // 32 bytes, base64url without padding
 const LEN_NONCE = 16; // 12 bytes
 const LEN_CT = Math.ceil(((PLAINTEXT_BYTES + 16) * 4) / 3); // 704
+/** No i, l, o, 0, 1: easy to read out and type. */
 const ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 function newId(): string {
@@ -30,42 +32,51 @@ function newId(): string {
 
 interface Mailbox {
   id: string; // internal, never public
-  link_id: string; // in the public link; the owner can replace it
+  link_id: string; // the recipient code / link id; the owner can replace it
   public_key: string;
   tz_offset: number;
   weekly_capacity: number;
   paused: number;
+  week_idx: number;
+  week_count: number;
+  last_open_at: number;
 }
 
-const MAILBOX_COLS = "id, link_id, public_key, tz_offset, weekly_capacity, paused";
+const MAILBOX_COLS =
+  "id, link_id, public_key, tz_offset, weekly_capacity, paused, week_idx, week_count, last_open_at";
+
+/** Letters received in the current week. The counter lives on the mailbox row. */
+const weekCount = (mb: Mailbox, now: number) =>
+  mb.week_idx === weekIndex(now, mb.tz_offset) ? mb.week_count : 0;
 
 // ---- Registration ----------------------------------------------------------
 
-/** App install -> new mailbox. Returns the public link id and the secret token (once). */
-async function createMailbox(req: Request, env: Env, now: number, ctx: ExecutionContext) {
+/** App install + one-time invite code -> new mailbox. Returns the code/link id and the secret token (once). */
+async function createMailbox(req: Request, env: Env, now: number) {
   const body = await readJson(req);
-  // Count every attempt, including wrong invite codes.
+  // Count every attempt, including wrong codes.
   if (!(await hit(env, "reg", await clientKey(env, req), DAY, 5, now))) {
     throw new HttpError(429, "rate_limited");
-  }
-  if (Math.random() < 0.05) ctx.waitUntil(prune(env, now));
-  if (env.INVITE_CODE) {
-    const given = await sha256Hex(String(body.inviteCode ?? ""));
-    if (given !== (await sha256Hex(env.INVITE_CODE))) throw new HttpError(403, "bad_invite_code");
   }
   const publicKey = body.publicKey;
   if (typeof publicKey !== "string" || publicKey.length !== LEN_PUBKEY || !B64_RE.test(publicKey)) {
     throw new HttpError(400, "bad_public_key");
   }
+  const invite = normalizeInvite(body.inviteCode);
+  if (invite.length < 8) throw new HttpError(403, "bad_invite_code");
+  const codeHash = await sha256Hex(invite);
+
   const id = newId();
   const linkId = newId();
   const token = b64url(randomBytes(32));
-  const res = await env.DB.prepare(
-    `INSERT INTO mailboxes (id, link_id, public_key, token_hash, tz_offset, weekly_capacity, created_at)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
-     WHERE (SELECT COUNT(*) FROM mailboxes) < ?8`,
-  )
-    .bind(
+  // One transaction: the mailbox is created only if the code is valid, and the code is then
+  // deleted, so it works exactly once even if two requests race.
+  const [created] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO mailboxes (id, link_id, public_key, token_hash, tz_offset, weekly_capacity, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+       WHERE EXISTS (SELECT 1 FROM invites WHERE code_hash = ?8 AND expires_at > ?7)`,
+    ).bind(
       id,
       linkId,
       publicKey,
@@ -73,87 +84,82 @@ async function createMailbox(req: Request, env: Env, now: number, ctx: Execution
       clampOffset(body.tzOffset),
       intVar(env.WEEKLY_CAPACITY, 7, 1, 1000),
       now,
-      intVar(env.MAX_MAILBOXES, 25),
-    )
-    .run();
-  if (!res.meta.changes) throw new HttpError(403, "registrations_closed");
+      codeHash,
+    ),
+    env.DB.prepare("DELETE FROM invites WHERE code_hash = ?1 AND changes() > 0").bind(codeHash),
+  ]);
+  if (!created.meta.changes) throw new HttpError(403, "bad_invite_code");
   return json({ id: linkId, token }, 201);
 }
 
 // ---- Public: the sending website -------------------------------------------
 
-async function loadByLink(env: Env, linkId: string): Promise<Mailbox> {
-  const row = await env.DB.prepare(`SELECT ${MAILBOX_COLS} FROM mailboxes WHERE link_id = ?1`)
+async function loadByLink(env: Env, linkId: string): Promise<Mailbox | null> {
+  return env.DB.prepare(`SELECT ${MAILBOX_COLS} FROM mailboxes WHERE link_id = ?1`)
     .bind(linkId)
     .first<Mailbox>();
-  if (!row) throw new HttpError(404, "no_such_mailbox");
-  return row;
-}
-
-async function weekCount(env: Env, mb: Mailbox, now: number): Promise<number> {
-  const r = await env.DB.prepare("SELECT COUNT(*) AS n FROM letters WHERE mailbox_id = ?1 AND week = ?2")
-    .bind(mb.id, weekIndex(now, mb.tz_offset))
-    .first<{ n: number }>();
-  return r?.n ?? 0;
 }
 
 const resetsAt = (mb: Mailbox, now: number) => new Date(nextWeekStartUtc(now, mb.tz_offset)).toISOString();
 
-/** Throws unless the mailbox can take a letter right now. */
-async function requireOpen(env: Env, mb: Mailbox, now: number) {
-  if (mb.paused) throw new HttpError(423, "mailbox_paused");
-  if ((await weekCount(env, mb, now)) >= mb.weekly_capacity) {
-    throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
+/** Looks a code up. Wrong guesses are rate limited so codes can't be scanned for. */
+async function requireMailbox(req: Request, env: Env, linkId: string, now: number): Promise<Mailbox> {
+  const mb = await loadByLink(env, linkId);
+  if (mb) return mb;
+  if (!(await hit(env, "miss", await clientKey(env, req), HOUR, 20, now))) {
+    throw new HttpError(429, "rate_limited");
   }
+  throw new HttpError(404, "no_such_mailbox");
 }
 
-async function publicInfo(env: Env, linkId: string, now: number) {
-  const mb = await loadByLink(env, linkId);
-  const full = (await weekCount(env, mb, now)) >= mb.weekly_capacity;
+async function publicInfo(req: Request, env: Env, linkId: string, now: number) {
+  const mb = await requireMailbox(req, env, linkId, now);
+  const count = weekCount(mb, now);
+  const full = count >= mb.weekly_capacity;
   return json({
     publicKey: mb.public_key,
     paused: !!mb.paused,
     full,
+    count,
+    capacity: mb.weekly_capacity,
     resetsAt: full ? resetsAt(mb, now) : null,
+    turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
   });
-}
-
-async function getChallenge(req: Request, env: Env, linkId: string, now: number, ctx: ExecutionContext) {
-  const mb = await loadByLink(env, linkId);
-  await requireOpen(env, mb, now);
-  if (!(await hit(env, "chal", await clientKey(env, req), HOUR, 30, now))) {
-    throw new HttpError(429, "rate_limited");
-  }
-  if (Math.random() < 0.05) ctx.waitUntil(prune(env, now));
-  return json(await issueChallenge(env, mb.id, now));
 }
 
 /** Drop an encrypted letter in. Atomic against the weekly cap. */
 async function postLetter(req: Request, env: Env, linkId: string, now: number) {
-  const { v, epk, n, ct, pow } = await readJson(req);
+  const { v, epk, n, ct, captcha } = await readJson(req);
   const ok = (s: unknown, len: number) => typeof s === "string" && s.length === len && B64_RE.test(s);
   if (v !== 1 || !ok(epk, LEN_PUBKEY) || !ok(n, LEN_NONCE) || !ok(ct, LEN_CT)) {
     throw new HttpError(400, "bad_letter");
   }
-  const mb = await loadByLink(env, linkId);
-  await requireOpen(env, mb, now);
+  const mb = await requireMailbox(req, env, linkId, now);
+  if (mb.paused) throw new HttpError(423, "mailbox_paused");
+  if (weekCount(mb, now) >= mb.weekly_capacity) {
+    throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
+  }
 
-  // Per client: a couple of letters a day to this mailbox, a handful an hour overall.
-  const who = await clientKey(env, req);
-  const perMailbox = await hit(env, `l:${mb.id}`, who, DAY, intVar(env.PER_IP_DAILY, 2), now);
-  const overall = await hit(env, "l", who, HOUR, 10, now);
-  if (!perMailbox || !overall) throw new HttpError(429, "rate_limited");
+  // A person can write a lot of letters to a lot of mailboxes, but not hundreds an hour.
+  if (!(await hit(env, "l", await clientKey(env, req), HOUR, 60, now))) {
+    throw new HttpError(429, "rate_limited");
+  }
+  await verifyTurnstile(env, captcha, req);
 
-  await verifyPow(env, mb.id, pow, now);
-
-  const res = await env.DB.prepare(
-    `INSERT INTO letters (mailbox_id, week, epk, nonce, ct, received_at)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6
-     WHERE (SELECT COUNT(*) FROM letters WHERE mailbox_id = ?1 AND week = ?2) < ?7`,
-  )
-    .bind(mb.id, weekIndex(now, mb.tz_offset), epk, n, ct, now, mb.weekly_capacity)
-    .run();
-  if (!res.meta.changes) throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
+  const week = weekIndex(now, mb.tz_offset);
+  const [bumped] = await env.DB.batch([
+    // Take a slot (resetting the counter when a new week starts); only succeeds while there is room.
+    env.DB.prepare(
+      `UPDATE mailboxes
+         SET week_idx = ?2, week_count = CASE WHEN week_idx = ?2 THEN week_count + 1 ELSE 1 END
+       WHERE id = ?1 AND (week_idx <> ?2 OR week_count < weekly_capacity)`,
+    ).bind(mb.id, week),
+    env.DB.prepare(
+      `INSERT INTO letters (mailbox_id, week, epk, nonce, ct, received_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE changes() > 0`,
+    ).bind(mb.id, week, epk, n, ct, now),
+  ]);
+  if (!bumped.meta.changes) throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
   return json({ ok: true }, 201);
 }
 
@@ -187,26 +193,20 @@ const letterJson = (r: Record<string, unknown>) => ({
   openedAt: r.opened_at,
 });
 
-async function openedToday(env: Env, mb: Mailbox, now: number): Promise<boolean> {
-  const r = await env.DB.prepare("SELECT 1 AS x FROM letters WHERE mailbox_id = ?1 AND opened_at >= ?2 LIMIT 1")
-    .bind(mb.id, dayStartUtc(now, mb.tz_offset))
-    .first();
-  return !!r;
-}
+const openedToday = (mb: Mailbox, now: number) => mb.last_open_at >= dayStartUtc(now, mb.tz_offset);
 
 async function status(env: Env, mb: Mailbox, now: number) {
-  const [pending, today, count] = await Promise.all([
-    env.DB.prepare("SELECT COUNT(*) AS n FROM letters WHERE mailbox_id = ?1 AND opened_at IS NULL")
-      .bind(mb.id)
-      .first<{ n: number }>(),
-    openedToday(env, mb, now),
-    weekCount(env, mb, now),
-  ]);
+  const pending = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM letters WHERE mailbox_id = ?1 AND opened_at IS NULL",
+  )
+    .bind(mb.id)
+    .first<{ n: number }>();
+  const today = openedToday(mb, now);
   return json({
     id: mb.link_id,
     paused: !!mb.paused,
     capacity: mb.weekly_capacity,
-    weekCount: count,
+    weekCount: weekCount(mb, now),
     pending: pending?.n ?? 0,
     openedToday: today,
     nextOpenAt: today ? new Date(dayStartUtc(now, mb.tz_offset) + DAY).toISOString() : null,
@@ -216,32 +216,51 @@ async function status(env: Env, mb: Mailbox, now: number) {
 /** Open the oldest unopened letter, at most one per local day. Atomic. */
 async function openNext(env: Env, mb: Mailbox, now: number) {
   const dayStart = dayStartUtc(now, mb.tz_offset);
-  const res = await env.DB.prepare(
-    `UPDATE letters SET opened_at = ?2
-     WHERE id = (SELECT id FROM letters WHERE mailbox_id = ?1 AND opened_at IS NULL ORDER BY id LIMIT 1)
-       AND NOT EXISTS (SELECT 1 FROM letters WHERE mailbox_id = ?1 AND opened_at >= ?3)
-     RETURNING id, epk, nonce, ct, received_at, opened_at`,
-  )
-    .bind(mb.id, now, dayStart)
-    .all();
-  const row = res.results[0];
+  const [opened] = await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE letters SET opened_at = ?2
+       WHERE id = (SELECT id FROM letters WHERE mailbox_id = ?1 AND opened_at IS NULL ORDER BY id LIMIT 1)
+         AND NOT EXISTS (SELECT 1 FROM mailboxes WHERE id = ?1 AND last_open_at >= ?3)
+       RETURNING id, epk, nonce, ct, received_at, opened_at`,
+    ).bind(mb.id, now, dayStart),
+    env.DB.prepare("UPDATE mailboxes SET last_open_at = ?2 WHERE id = ?1 AND changes() > 0").bind(mb.id, now),
+  ]);
+  const row = opened.results[0] as Record<string, unknown> | undefined;
   if (row) return json({ letter: letterJson(row) });
-  if (await openedToday(env, mb, now)) {
-    throw new HttpError(429, "already_opened_today", {
-      nextOpenAt: new Date(dayStart + DAY).toISOString(),
-    });
+
+  const fresh = await env.DB.prepare("SELECT last_open_at FROM mailboxes WHERE id = ?1")
+    .bind(mb.id)
+    .first<{ last_open_at: number }>();
+  if ((fresh?.last_open_at ?? 0) >= dayStart) {
+    throw new HttpError(429, "already_opened_today", { nextOpenAt: new Date(dayStart + DAY).toISOString() });
   }
   throw new HttpError(404, "nothing_waiting");
 }
 
+/** Letters opened but not yet confirmed saved by the app. Normally empty or one. */
 async function listOpened(env: Env, mb: Mailbox) {
   const res = await env.DB.prepare(
     `SELECT id, epk, nonce, ct, received_at, opened_at FROM letters
-     WHERE mailbox_id = ?1 AND opened_at IS NOT NULL ORDER BY opened_at DESC, id DESC LIMIT 500`,
+     WHERE mailbox_id = ?1 AND opened_at IS NOT NULL ORDER BY opened_at, id LIMIT 100`,
   )
     .bind(mb.id)
     .all();
   return json({ letters: res.results.map(letterJson) });
+}
+
+/** The app has saved these letters: delete them from the server. */
+async function ack(req: Request, env: Env, mb: Mailbox) {
+  const { ids } = await readJson(req);
+  if (!Array.isArray(ids) || ids.length > 100 || !ids.every((i) => Number.isSafeInteger(i))) {
+    throw new HttpError(400, "bad_request");
+  }
+  await env.DB.prepare(
+    `DELETE FROM letters WHERE mailbox_id = ?1 AND opened_at IS NOT NULL
+       AND id IN (SELECT value FROM json_each(?2))`,
+  )
+    .bind(mb.id, JSON.stringify(ids))
+    .run();
+  return json({ ok: true });
 }
 
 /** Stop (or resume) accepting letters. */
@@ -252,43 +271,54 @@ async function setPaused(req: Request, env: Env, mb: Mailbox, now: number) {
   return status(env, { ...mb, paused: paused ? 1 : 0 }, now);
 }
 
-/** New public link; the old one stops working at once. Letters are kept. */
+/** New code and link; the old one stops working at once. Letters are kept. */
 async function rotateLink(env: Env, mb: Mailbox) {
   const linkId = newId();
   await env.DB.prepare("UPDATE mailboxes SET link_id = ?1 WHERE id = ?2").bind(linkId, mb.id).run();
   return json({ id: linkId });
 }
 
+/** Start over: every letter is deleted (opened or not) and the code and link change. */
+async function resetMailbox(env: Env, mb: Mailbox) {
+  const linkId = newId();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM letters WHERE mailbox_id = ?1").bind(mb.id),
+    env.DB.prepare(
+      "UPDATE mailboxes SET link_id = ?1, week_idx = -1, week_count = 0, last_open_at = 0 WHERE id = ?2",
+    ).bind(linkId, mb.id),
+  ]);
+  return json({ id: linkId });
+}
+
 // ---- Router --------------------------------------------------------------
 
-async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+async function route(req: Request, env: Env): Promise<Response> {
   const now = Date.now();
   const { pathname } = new URL(req.url);
   const method = req.method;
   if (method === "POST") checkPost(req);
   let m: RegExpExecArray | null;
 
-  if (pathname === "/api/mailboxes" && method === "POST") return createMailbox(req, env, now, ctx);
-  if ((m = /^\/api\/m\/([a-z0-9]{6,32})$/.exec(pathname)) && method === "GET") return publicInfo(env, m[1], now);
-  if ((m = /^\/api\/m\/([a-z0-9]{6,32})\/challenge$/.exec(pathname)) && method === "GET") {
-    return getChallenge(req, env, m[1], now, ctx);
-  }
+  if (pathname === "/api/mailboxes" && method === "POST") return createMailbox(req, env, now);
+  if ((m = /^\/api\/m\/([a-z0-9]{6,32})$/.exec(pathname)) && method === "GET") return publicInfo(req, env, m[1], now);
   if ((m = /^\/api\/m\/([a-z0-9]{6,32})\/letters$/.exec(pathname)) && method === "POST") {
     return postLetter(req, env, m[1], now);
   }
   if (pathname === "/api/me" && method === "GET") return status(env, await authenticate(req, env), now);
   if (pathname === "/api/me/open" && method === "POST") return openNext(env, await authenticate(req, env), now);
   if (pathname === "/api/me/letters" && method === "GET") return listOpened(env, await authenticate(req, env));
+  if (pathname === "/api/me/ack" && method === "POST") return ack(req, env, await authenticate(req, env));
   if (pathname === "/api/me/pause" && method === "POST") return setPaused(req, env, await authenticate(req, env), now);
   if (pathname === "/api/me/rotate-link" && method === "POST") return rotateLink(env, await authenticate(req, env));
+  if (pathname === "/api/me/reset" && method === "POST") return resetMailbox(env, await authenticate(req, env));
   throw new HttpError(404, "not_found");
 }
 
 export default {
-  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(req: Request, env: Env): Promise<Response> {
     if (!new URL(req.url).pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
-      return await route(req, env, ctx);
+      return await route(req, env);
     } catch (e) {
       if (e instanceof HttpError) {
         const headers: Record<string, string> = e.status === 429 ? { "retry-after": "3600" } : {};
@@ -297,5 +327,10 @@ export default {
       console.error(e);
       return json({ error: "server_error" }, 500);
     }
+  },
+
+  // Daily housekeeping (see wrangler.jsonc "triggers").
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(prune(env, Date.now()));
   },
 } satisfies ExportedHandler<Env>;

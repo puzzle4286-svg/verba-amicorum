@@ -75,58 +75,36 @@ export async function hit(
   return (row?.count ?? 1) <= limit;
 }
 
-/** Housekeeping: drop expired counters and challenges. */
+/** Housekeeping, run daily: forget anything that has served its purpose. */
 export async function prune(env: Env, now: number) {
+  const ttl = intVar(env.LETTER_TTL_DAYS, 30, 1, 365) * 86_400_000;
   await env.DB.batch([
     env.DB.prepare("DELETE FROM rate_limits WHERE expires_at < ?1").bind(now),
-    env.DB.prepare("DELETE FROM challenges WHERE expires_at < ?1").bind(now),
+    env.DB.prepare("DELETE FROM invites WHERE expires_at < ?1").bind(now),
+    env.DB.prepare("DELETE FROM letters WHERE received_at < ?1").bind(now - ttl),
   ]);
 }
 
-// ---- Proof of work ------------------------------------------------------------
-// The sending page must find `counter` such that SHA-256(`${salt}:${counter}`) starts with
-// `bits` zero bits. Cheap for one letter, costly for a flood. Challenges are single use.
+// ---- Human check (Cloudflare Turnstile) -----------------------------------------
 
-const CHALLENGE_TTL = 10 * 60_000;
-
-export function leadingZeroBits(bytes: Uint8Array): number {
-  let n = 0;
-  for (const b of bytes) {
-    if (b === 0) {
-      n += 8;
-      continue;
-    }
-    return n + Math.clz32(b) - 24;
+/** Throws unless [token] is a valid, unused Turnstile token for this site. Fails closed. */
+export async function verifyTurnstile(env: Env, token: unknown, req: Request): Promise<void> {
+  if (!env.TURNSTILE_SECRET) throw new HttpError(503, "captcha_not_configured");
+  if (typeof token !== "string" || token.length < 8 || token.length > 2048) {
+    throw new HttpError(403, "bad_captcha");
   }
-  return n;
-}
-
-export async function issueChallenge(env: Env, mailboxId: string, now: number) {
-  const id = b64url(randomBytes(16));
-  const salt = b64url(randomBytes(16));
-  const bits = intVar(env.POW_BITS, 16, 0, 28);
-  await env.DB.prepare(
-    "INSERT INTO challenges (id, mailbox_id, salt, bits, expires_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-  )
-    .bind(id, mailboxId, salt, bits, now + CHALLENGE_TTL)
-    .run();
-  return { id, salt, bits };
-}
-
-export async function verifyPow(env: Env, mailboxId: string, pow: unknown, now: number) {
-  const p = pow as { id?: unknown; counter?: unknown } | null;
-  if (!p || typeof p.id !== "string" || !Number.isSafeInteger(p.counter) || (p.counter as number) < 0) {
-    throw new HttpError(400, "bad_pow");
+  const form = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token });
+  const ip = req.headers.get("cf-connecting-ip");
+  if (ip) form.set("remoteip", ip);
+  let ok = false;
+  try {
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: form,
+    });
+    ok = ((await res.json()) as { success?: boolean }).success === true;
+  } catch {
+    throw new HttpError(503, "captcha_unavailable");
   }
-  // Consume first: one try per challenge.
-  const row = await env.DB.prepare(
-    "DELETE FROM challenges WHERE id = ?1 AND mailbox_id = ?2 AND expires_at > ?3 RETURNING salt, bits",
-  )
-    .bind(p.id, mailboxId, now)
-    .first<{ salt: string; bits: number }>();
-  if (!row) throw new HttpError(403, "bad_pow");
-  const digest = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${row.salt}:${p.counter}`)),
-  );
-  if (leadingZeroBits(digest) < row.bits) throw new HttpError(403, "bad_pow");
+  if (!ok) throw new HttpError(403, "bad_captcha");
 }

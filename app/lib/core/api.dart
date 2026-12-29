@@ -14,11 +14,10 @@ class ApiException implements Exception {
   /// Plain words for the UI.
   String get message => switch (code) {
     'unreachable' => 'Could not reach the server.',
-    'bad_invite_code' => 'That invite code is not right.',
+    'bad_invite_code' => 'That invite code is not valid, or it was already used.',
     'unauthorized' => 'This device is no longer signed in to its mailbox.',
     'already_opened_today' => 'You already opened a letter today.',
     'rate_limited' => 'Too many tries. Wait a while and try again.',
-    'registrations_closed' => 'This server is not accepting new mailboxes.',
     'nothing_waiting' => 'No letters are waiting.',
     _ => 'The server said: $code',
   };
@@ -116,14 +115,14 @@ class ApiClient {
   static Future<({String id, String token})> register(
     String baseUrl, {
     required String publicKey,
-    String inviteCode = '',
+    required String inviteCode,
     http.Client? client,
   }) async {
     final api = ApiClient(baseUrl, client: client);
     final body = await api._send('POST', '/api/mailboxes', {
       'publicKey': publicKey,
       'tzOffset': _tzOffset(),
-      if (inviteCode.isNotEmpty) 'inviteCode': inviteCode,
+      'inviteCode': inviteCode,
     });
     return (id: body['id'] as String, token: body['token'] as String);
   }
@@ -147,6 +146,16 @@ class ApiClient {
     return body['id'] as String;
   }
 
+  /// Tells the server these letters are saved on this device, so it can delete them.
+  Future<void> ack(List<int> ids) async => _send('POST', '/api/me/ack', {'ids': ids});
+
+  /// Deletes every letter and replaces the code and link. Returns the new id.
+  Future<String> reset() async {
+    final body = await _send('POST', '/api/me/reset', const {});
+    return body['id'] as String;
+  }
+
+  /// Letters opened but not yet confirmed saved with [ack]. Normally empty.
   Future<List<RemoteLetter>> openedLetters() async {
     final body = await _send('GET', '/api/me/letters');
     return [

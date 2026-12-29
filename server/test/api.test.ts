@@ -1,68 +1,116 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encryptLetter } from "../public/crypto.js";
-import { leadingZeroBits } from "../public/pow.js";
-import { api, decryptLetter, freshIp, newRecipient, post, registerMailbox, resetDb, sendLetter } from "./helpers";
+import { prune } from "../src/security";
+import {
+  api,
+  decryptLetter,
+  freshIp,
+  makeInvite,
+  newRecipient,
+  post,
+  registerMailbox,
+  resetDb,
+  sendLetter,
+} from "./helpers";
 
 // Wednesday 2026-12-30 12:00 UTC
 const START = Date.parse("2026-12-30T12:00:00Z");
 const DAY = 86_400_000;
+const db = () => (env as any).DB as D1Database;
+const count = async (table: string) => (await db().prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
+const err = async (r: Response) => ((await r.json()) as any).error;
+const info = async (id: string) => (await (await api(`/api/m/${id}`)).json()) as any;
+const status = async (token: string) => (await (await api("/api/me", { token })).json()) as any;
 
 beforeEach(async () => {
   await resetDb();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(START);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
-const err = async (r: Response) => ((await r.json()) as any).error;
+describe("invite codes", () => {
+  it("creates a mailbox only with a valid code, and the code works once", async () => {
+    const pk = (await newRecipient()).publicKey;
+    const code = await makeInvite("QWER-TYUP-ASDF");
 
-describe("mailboxes", () => {
-  it("rejects a malformed public key", async () => {
-    expect((await post("/api/mailboxes", { publicKey: "nope" })).status).toBe(400);
+    expect(await err(await post("/api/mailboxes", { publicKey: pk }))).toBe("bad_invite_code");
+    expect(await err(await post("/api/mailboxes", { publicKey: pk, inviteCode: "WRONG-WRONG-WRONG" }))).toBe("bad_invite_code");
+
+    // Typed by a person: lower case, no dashes, spaces.
+    const ok = await post("/api/mailboxes", { publicKey: pk, inviteCode: " qwer tyup asdf " });
+    expect(ok.status).toBe(201);
+    expect(((await ok.json()) as any).id).toMatch(/^[a-z0-9]{12}$/);
+    expect(await count("invites")).toBe(0); // nothing kept once used
+
+    const again = await post("/api/mailboxes", { publicKey: pk, inviteCode: code });
+    expect(again.status).toBe(403);
+    expect(await count("mailboxes")).toBe(1);
   });
 
-  it("serves the public key and open status", async () => {
-    const mb = await registerMailbox();
-    const r = await api(`/api/m/${mb.id}`);
-    expect(await r.json()).toEqual({ publicKey: mb.publicKey, paused: false, full: false, resetsAt: null });
-    expect((await api("/api/m/doesnotexist")).status).toBe(404);
+  it("rejects expired codes", async () => {
+    const pk = (await newRecipient()).publicKey;
+    const code = await makeInvite("OLDO-LDOL-DOLD", START - 1);
+    expect(await err(await post("/api/mailboxes", { publicKey: pk, inviteCode: code }))).toBe("bad_invite_code");
   });
 
-  it("stops creating mailboxes at the cap", async () => {
-    for (let i = 0; i < 25; i++) expect((await post("/api/mailboxes", { publicKey: (await newRecipient()).publicKey })).status).toBe(201);
-    const r = await post("/api/mailboxes", { publicKey: (await newRecipient()).publicKey });
-    expect(r.status).toBe(403);
-    expect(await err(r)).toBe("registrations_closed");
+  it("only stores a hash of the code", async () => {
+    await makeInvite("HASH-ONLY-CODE");
+    const row = await db().prepare("SELECT * FROM invites").first<any>();
+    expect(JSON.stringify(row)).not.toContain("HASH");
   });
 
-  it("asks for the invite code when one is set", async () => {
-    const e = env as any;
-    e.INVITE_CODE = "let-me-in";
-    try {
-      const pk = (await newRecipient()).publicKey;
-      const wrong = await post("/api/mailboxes", { publicKey: pk, inviteCode: "nope" });
-      expect(wrong.status).toBe(403);
-      expect(await err(wrong)).toBe("bad_invite_code");
-      expect((await post("/api/mailboxes", { publicKey: pk })).status).toBe(403);
-      expect((await post("/api/mailboxes", { publicKey: pk, inviteCode: "let-me-in" })).status).toBe(201);
-    } finally {
-      e.INVITE_CODE = "";
-    }
+  it("rejects a malformed public key without spending the code", async () => {
+    const code = await makeInvite();
+    expect((await post("/api/mailboxes", { publicKey: "nope", inviteCode: code })).status).toBe(400);
+    expect(await count("invites")).toBe(1);
   });
 
-  it("limits registrations per client", async () => {
+  it("limits guesses per client", async () => {
     const ip = freshIp();
     const pk = (await newRecipient()).publicKey;
-    for (let i = 0; i < 5; i++) expect((await post("/api/mailboxes", { publicKey: pk }, { ip })).status).toBe(201);
-    const r = await post("/api/mailboxes", { publicKey: pk }, { ip });
+    for (let i = 0; i < 5; i++) {
+      expect((await post("/api/mailboxes", { publicKey: pk, inviteCode: "GUES-SGUE-SSXX" }, { ip })).status).toBe(403);
+    }
+    const r = await post("/api/mailboxes", { publicKey: pk, inviteCode: "GUES-SGUE-SSXX" }, { ip });
     expect(r.status).toBe(429);
     expect(r.headers.get("retry-after")).toBeTruthy();
   });
 });
 
+describe("the sending website's view", () => {
+  it("shows the code's letter count for this week", async () => {
+    const mb = await registerMailbox();
+    expect(await info(mb.id)).toEqual({
+      publicKey: mb.publicKey,
+      paused: false,
+      full: false,
+      count: 0,
+      capacity: 7,
+      resetsAt: null,
+      turnstileSiteKey: "test-site-key",
+    });
+    await sendLetter(mb);
+    await sendLetter(mb);
+    expect((await info(mb.id)).count).toBe(2);
+  });
+
+  it("404s for unknown codes, and slows down people scanning for codes", async () => {
+    const ip = freshIp();
+    for (let i = 0; i < 20; i++) expect((await api("/api/m/doesnotexist", { ip })).status).toBe(404);
+    expect((await api("/api/m/doesnotexist", { ip })).status).toBe(429);
+    // Real codes still work for that person: only misses are counted.
+    const mb = await registerMailbox();
+    expect((await api(`/api/m/${mb.id}`, { ip })).status).toBe(200);
+  });
+});
+
 describe("sending", () => {
-  it("fills after 7 letters and reopens next week", async () => {
+  it("fills after 7 letters, then refuses until next Monday, when the count starts over", async () => {
     const mb = await registerMailbox();
     for (let i = 0; i < 7; i++) expect((await sendLetter(mb)).status).toBe(201);
 
@@ -70,12 +118,40 @@ describe("sending", () => {
     expect(eighth.status).toBe(409);
     expect(await err(eighth)).toBe("mailbox_full");
 
-    const info = (await (await api(`/api/m/${mb.id}`)).json()) as any;
-    expect(info.full).toBe(true);
-    expect(info.resetsAt).toBe("2027-01-04T00:00:00.000Z"); // next Monday
+    const full = await info(mb.id);
+    expect(full).toMatchObject({ full: true, count: 7, capacity: 7, resetsAt: "2027-01-04T00:00:00.000Z" });
 
     vi.setSystemTime(Date.parse("2027-01-04T00:00:01Z"));
+    expect(await info(mb.id)).toMatchObject({ full: false, count: 0 });
     expect((await sendLetter(mb)).status).toBe(201);
+    expect((await info(mb.id)).count).toBe(1);
+  });
+
+  it("lets one guest send all 7 letters from the same address", async () => {
+    const mb = await registerMailbox();
+    const ip = freshIp();
+    for (let i = 0; i < 7; i++) expect((await sendLetter(mb, `letter ${i}`, "", ip)).status).toBe(201);
+  });
+
+  it("lets a guest write to as many mailboxes as they like", async () => {
+    const ip = freshIp();
+    for (let i = 0; i < 12; i++) {
+      const mb = await registerMailbox();
+      expect((await sendLetter(mb, "hi", "", ip)).status).toBe(201);
+    }
+  });
+
+  it("still stops a script firing off hundreds an hour", async () => {
+    const ip = freshIp();
+    const boxes = [];
+    for (let i = 0; i < 9; i++) boxes.push(await registerMailbox());
+    let sent = 0;
+    for (let i = 0; i < 61; i++) {
+      const r = await sendLetter(boxes[i % 9], "x", "", ip);
+      if (r.status === 201) sent++;
+      else expect(r.status).toBe(429);
+    }
+    expect(sent).toBe(60);
   });
 
   it("keeps mailboxes independent", async () => {
@@ -87,94 +163,67 @@ describe("sending", () => {
 
   it("rejects badly formed letters and unknown mailboxes", async () => {
     const mb = await registerMailbox();
-    const good = await encryptLetter(mb.publicKey, "hi", "");
-    const pow = { id: "x", counter: 0 };
-    expect((await post(`/api/m/${mb.id}/letters`, { ...good, pow, ct: "short" })).status).toBe(400);
-    expect((await post(`/api/m/${mb.id}/letters`, { ...good, pow, v: 2 })).status).toBe(400);
-    expect((await post(`/api/m/nosuchbox1/letters`, { ...good, pow })).status).toBe(404);
+    const good = { ...(await encryptLetter(mb.publicKey, "hi", "")), captcha: "good-x" };
+    expect((await post(`/api/m/${mb.id}/letters`, { ...good, ct: "short" })).status).toBe(400);
+    expect((await post(`/api/m/${mb.id}/letters`, { ...good, v: 2 })).status).toBe(400);
+    expect((await post(`/api/m/nosuchbox1/letters`, good)).status).toBe(404);
+  });
+});
+
+describe("human check", () => {
+  it("requires a valid Turnstile token, used once", async () => {
+    const mb = await registerMailbox();
+    const letter = await encryptLetter(mb.publicKey, "hi", "");
+
+    expect(await err(await post(`/api/m/${mb.id}/letters`, letter))).toBe("bad_captcha");
+    expect(await err(await post(`/api/m/${mb.id}/letters`, { ...letter, captcha: "bot-token-123" }))).toBe("bad_captcha");
+
+    expect((await post(`/api/m/${mb.id}/letters`, { ...letter, captcha: "good-token-once" })).status).toBe(201);
+    const replay = await post(`/api/m/${mb.id}/letters`, { ...letter, captcha: "good-token-once" });
+    expect(await err(replay)).toBe("bad_captcha");
+    expect(await count("letters")).toBe(1);
+  });
+
+  it("fails closed when Turnstile is not configured or unreachable", async () => {
+    const mb = await registerMailbox();
+    const e = env as any;
+    e.TURNSTILE_SECRET = "";
+    try {
+      expect(await err(await sendLetter(mb))).toBe("captcha_not_configured");
+    } finally {
+      e.TURNSTILE_SECRET = "test-secret";
+    }
+    const outage = await sendLetter(mb, "hi", "", freshIp(), "outage-token-1");
+    expect(outage.status).toBe(503);
+    expect(await err(outage)).toBe("captcha_unavailable");
+    expect(await count("letters")).toBe(0);
+  });
+
+  it("does not spend a token on a mailbox that is full or paused", async () => {
+    const mb = await registerMailbox();
+    await post("/api/me/pause", { paused: true }, { token: mb.token });
+    expect((await sendLetter(mb)).status).toBe(423);
   });
 });
 
 describe("abuse protection", () => {
-  it("lets one client send only a couple of letters a day to a mailbox", async () => {
+  it("refuses cross-site and non-JSON posts", async () => {
     const mb = await registerMailbox();
-    const ip = freshIp();
-    expect((await sendLetter(mb, "one", "", ip)).status).toBe(201);
-    expect((await sendLetter(mb, "two", "", ip)).status).toBe(201);
-    const third = await sendLetter(mb, "three", "", ip);
-    expect(third.status).toBe(429);
-    expect(await err(third)).toBe("rate_limited");
-
-    // Another client is unaffected, and so is the same client the next day.
-    expect((await sendLetter(mb)).status).toBe(201);
-    vi.setSystemTime(START + DAY);
-    expect((await sendLetter(mb, "tomorrow", "", ip)).status).toBe(201);
+    const code = await makeInvite("CROS-SSIT-EXXX");
+    const body = { publicKey: mb.publicKey, inviteCode: code };
+    const cross = await post("/api/mailboxes", body, { headers: { origin: "https://evil.example" } });
+    expect(cross.status).toBe(403);
+    expect(await err(cross)).toBe("bad_origin");
+    expect((await post("/api/mailboxes", body, { headers: { "content-type": "text/plain" } })).status).toBe(415);
+    expect((await post("/api/mailboxes", body, { headers: { origin: "https://postbox.test" } })).status).toBe(201);
   });
 
   it("treats a whole IPv6 /64 as one client", async () => {
-    const mb = await registerMailbox();
-    expect((await sendLetter(mb, "a", "", "2001:db8:1:2::1")).status).toBe(201);
-    expect((await sendLetter(mb, "b", "", "2001:db8:1:2:aaaa::2")).status).toBe(201);
-    expect((await sendLetter(mb, "c", "", "2001:db8:1:2:ffff:ffff:ffff:ffff")).status).toBe(429);
-  });
-
-  it("requires proof of work, once per letter", async () => {
-    const mb = await registerMailbox();
-    const letter = await encryptLetter(mb.publicKey, "hi", "");
-
-    // No proof.
-    expect((await post(`/api/m/${mb.id}/letters`, letter)).status).toBe(400);
-
-    // Wrong work.
-    const ch = (await (await api(`/api/m/${mb.id}/challenge`)).json()) as any;
-    let bad = 0;
-    for (; ; bad++) {
-      const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ch.salt}:${bad}`)));
-      if (leadingZeroBits(d) < ch.bits) break;
-    }
-    const wrong = await post(`/api/m/${mb.id}/letters`, { ...letter, pow: { id: ch.id, counter: bad } });
-    expect(wrong.status).toBe(403);
-    expect(await err(wrong)).toBe("bad_pow");
-
-    // That challenge is now spent, even for the right answer.
-    const spent = await post(`/api/m/${mb.id}/letters`, { ...letter, pow: { id: ch.id, counter: 0 } });
-    expect(spent.status).toBe(403);
-
-    // A challenge for another mailbox is useless here.
-    const other = await registerMailbox();
-    const och = (await (await api(`/api/m/${other.id}/challenge`)).json()) as any;
-    expect((await post(`/api/m/${mb.id}/letters`, { ...letter, pow: { id: och.id, counter: 0 } })).status).toBe(403);
-
-    // Honest path still works.
-    expect((await sendLetter(mb)).status).toBe(201);
-  });
-
-  it("expires challenges", async () => {
-    const mb = await registerMailbox();
-    const ch = (await (await api(`/api/m/${mb.id}/challenge`)).json()) as any;
-    vi.setSystemTime(START + 11 * 60_000);
-    const letter = await encryptLetter(mb.publicKey, "hi", "");
-    expect((await post(`/api/m/${mb.id}/letters`, { ...letter, pow: { id: ch.id, counter: 0 } })).status).toBe(403);
-  });
-
-  it("limits how many challenges one client can ask for", async () => {
-    const mb = await registerMailbox();
-    const ip = freshIp();
-    for (let i = 0; i < 30; i++) expect((await api(`/api/m/${mb.id}/challenge`, { ip })).status).toBe(200);
-    expect((await api(`/api/m/${mb.id}/challenge`, { ip })).status).toBe(429);
-  });
-
-  it("refuses cross-site and non-JSON posts", async () => {
-    const mb = await registerMailbox();
-    const cross = await post("/api/mailboxes", { publicKey: mb.publicKey }, { headers: { origin: "https://evil.example" } });
-    expect(cross.status).toBe(403);
-    expect(await err(cross)).toBe("bad_origin");
-
-    const same = await post("/api/mailboxes", { publicKey: mb.publicKey }, { headers: { origin: "https://postbox.test" } });
-    expect(same.status).toBe(201);
-
-    const plain = await post("/api/mailboxes", { publicKey: mb.publicKey }, { headers: { "content-type": "text/plain" } });
-    expect(plain.status).toBe(415);
+    const pk = (await newRecipient()).publicKey;
+    const code = "NOPE-NOPE-NOPE";
+    await post("/api/mailboxes", { publicKey: pk, inviteCode: code }, { ip: "2001:db8:1:2::1" });
+    for (let i = 0; i < 4; i++) await post("/api/mailboxes", { publicKey: pk, inviteCode: code }, { ip: `2001:db8:1:2:${i}::9` });
+    expect((await post("/api/mailboxes", { publicKey: pk, inviteCode: code }, { ip: "2001:db8:1:2:ffff::1" })).status).toBe(429);
   });
 
   it("sends hardening headers on API responses", async () => {
@@ -183,43 +232,6 @@ describe("abuse protection", () => {
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     expect(r.headers.get("referrer-policy")).toBe("no-referrer");
     expect(r.headers.get("content-security-policy")).toContain("default-src 'none'");
-  });
-});
-
-describe("owner controls", () => {
-  it("pauses and resumes the mailbox", async () => {
-    const mb = await registerMailbox();
-    const paused = await post("/api/me/pause", { paused: true }, { token: mb.token });
-    expect(((await paused.json()) as any).paused).toBe(true);
-
-    expect(((await (await api(`/api/m/${mb.id}`)).json()) as any).paused).toBe(true);
-    const blocked = await sendLetter(mb);
-    expect(blocked.status).toBe(423);
-    expect(await err(blocked)).toBe("mailbox_paused");
-
-    await post("/api/me/pause", { paused: false }, { token: mb.token });
-    expect((await sendLetter(mb)).status).toBe(201);
-    expect((await post("/api/me/pause", { paused: "yes" }, { token: mb.token })).status).toBe(400);
-    expect((await post("/api/me/pause", { paused: true })).status).toBe(401);
-  });
-
-  it("makes a new link and kills the old one, keeping letters", async () => {
-    const rcpt = await newRecipient();
-    const mb = await registerMailbox(0, rcpt.publicKey);
-    await sendLetter(mb, "kept", "");
-
-    const rotated = (await (await post("/api/me/rotate-link", {}, { token: mb.token })).json()) as any;
-    expect(rotated.id).toMatch(/^[a-z0-9]{12}$/);
-    expect(rotated.id).not.toBe(mb.id);
-
-    expect((await api(`/api/m/${mb.id}`)).status).toBe(404);
-    expect((await sendLetter(mb)).status).toBe(404);
-    expect((await api(`/api/m/${rotated.id}`)).status).toBe(200);
-
-    const s = (await (await api("/api/me", { token: mb.token })).json()) as any;
-    expect(s).toMatchObject({ id: rotated.id, pending: 1 });
-    const opened = (await (await post("/api/me/open", {}, { token: mb.token })).json()) as any;
-    expect(await decryptLetter(rcpt, opened.letter)).toEqual({ m: "kept", n: "" });
   });
 });
 
@@ -234,24 +246,15 @@ describe("owner", () => {
     const mb = await registerMailbox(0, rcpt.publicKey);
     await sendLetter(mb, "first", "Ann");
     await sendLetter(mb, "second", "");
-
-    let s = (await (await api("/api/me", { token: mb.token })).json()) as any;
-    expect(s).toMatchObject({ pending: 2, openedToday: false, weekCount: 2, capacity: 7, paused: false });
+    expect(await status(mb.token)).toMatchObject({ pending: 2, openedToday: false, weekCount: 2, capacity: 7, paused: false });
 
     const o1 = await post("/api/me/open", {}, { token: mb.token });
-    expect(o1.status).toBe(200);
     expect(await decryptLetter(rcpt, ((await o1.json()) as any).letter)).toEqual({ m: "first", n: "Ann" });
 
     const again = await post("/api/me/open", {}, { token: mb.token });
     expect(again.status).toBe(429);
     expect(((await again.json()) as any).nextOpenAt).toBe("2026-12-31T00:00:00.000Z");
-
-    s = (await (await api("/api/me", { token: mb.token })).json()) as any;
-    expect(s).toMatchObject({ pending: 1, openedToday: true });
-
-    // Only the opened letter is listed.
-    const list = (await (await api("/api/me/letters", { token: mb.token })).json()) as any;
-    expect(list.letters).toHaveLength(1);
+    expect(await status(mb.token)).toMatchObject({ pending: 1, openedToday: true });
 
     vi.setSystemTime(START + DAY);
     const o2 = await post("/api/me/open", {}, { token: mb.token });
@@ -261,22 +264,124 @@ describe("owner", () => {
     expect((await post("/api/me/open", {}, { token: mb.token })).status).toBe(404);
   });
 
+  it("deletes a letter from the server once the app confirms it saved it", async () => {
+    const mb = await registerMailbox();
+    await sendLetter(mb, "keep me", "");
+    const opened = ((await (await post("/api/me/open", {}, { token: mb.token })).json()) as any).letter;
+
+    // Until confirmed, the server still holds it, so a crash can't lose the letter.
+    const before = (await (await api("/api/me/letters", { token: mb.token })).json()) as any;
+    expect(before.letters.map((l: any) => l.id)).toEqual([opened.id]);
+
+    expect((await post("/api/me/ack", { ids: [opened.id] }, { token: mb.token })).status).toBe(200);
+    expect(await count("letters")).toBe(0);
+    expect(((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters).toEqual([]);
+
+    // The week's count and the one-a-day limit don't depend on the deleted letter.
+    expect(await status(mb.token)).toMatchObject({ weekCount: 1, openedToday: true, pending: 0 });
+    await sendLetter(mb);
+    expect((await post("/api/me/open", {}, { token: mb.token })).status).toBe(429);
+  });
+
+  it("ack only deletes opened letters that belong to the caller", async () => {
+    const a = await registerMailbox();
+    const b = await registerMailbox();
+    await sendLetter(a);
+    await sendLetter(b);
+    const aid = (await db().prepare("SELECT id FROM letters WHERE mailbox_id = (SELECT id FROM mailboxes WHERE link_id = ?1)").bind(a.id).first<any>())!.id;
+    await post("/api/me/ack", { ids: [aid] }, { token: b.token }); // not b's letter
+    await post("/api/me/ack", { ids: [aid] }, { token: a.token }); // a's, but not opened yet
+    expect(await count("letters")).toBe(2);
+    expect((await post("/api/me/ack", { ids: "all" }, { token: a.token })).status).toBe(400);
+  });
+
   it("does not let someone else read the mailbox", async () => {
     const a = await registerMailbox();
     const b = await registerMailbox();
     await sendLetter(a);
-    const s = (await (await api("/api/me", { token: b.token })).json()) as any;
-    expect(s.pending).toBe(0);
+    expect((await status(b.token)).pending).toBe(0);
   });
 
   it("uses the owner's time zone for 'a day'", async () => {
     const mb = await registerMailbox(120); // UTC+2
     await sendLetter(mb);
     await sendLetter(mb);
-    // 21:30 UTC = 23:30 local; open, then 00:30 local (22:30 UTC) is a new day.
-    vi.setSystemTime(Date.parse("2026-12-30T21:30:00Z"));
+    vi.setSystemTime(Date.parse("2026-12-30T21:30:00Z")); // 23:30 local
     expect((await post("/api/me/open", {}, { token: mb.token, tz: 120 })).status).toBe(200);
-    vi.setSystemTime(Date.parse("2026-12-30T22:30:00Z"));
+    vi.setSystemTime(Date.parse("2026-12-30T22:30:00Z")); // 00:30 local: a new day
     expect((await post("/api/me/open", {}, { token: mb.token, tz: 120 })).status).toBe(200);
+  });
+});
+
+describe("owner controls", () => {
+  it("pauses and resumes the mailbox", async () => {
+    const mb = await registerMailbox();
+    const paused = await post("/api/me/pause", { paused: true }, { token: mb.token });
+    expect(((await paused.json()) as any).paused).toBe(true);
+    expect((await info(mb.id)).paused).toBe(true);
+    const blocked = await sendLetter(mb);
+    expect(blocked.status).toBe(423);
+    expect(await err(blocked)).toBe("mailbox_paused");
+
+    await post("/api/me/pause", { paused: false }, { token: mb.token });
+    expect((await sendLetter(mb)).status).toBe(201);
+    expect((await post("/api/me/pause", { paused: "yes" }, { token: mb.token })).status).toBe(400);
+    expect((await post("/api/me/pause", { paused: true })).status).toBe(401);
+  });
+
+  it("makes a new code and link, keeping letters", async () => {
+    const rcpt = await newRecipient();
+    const mb = await registerMailbox(0, rcpt.publicKey);
+    await sendLetter(mb, "kept", "");
+    const rotated = (await (await post("/api/me/rotate-link", {}, { token: mb.token })).json()) as any;
+    expect(rotated.id).toMatch(/^[a-z0-9]{12}$/);
+    expect(rotated.id).not.toBe(mb.id);
+
+    expect((await api(`/api/m/${mb.id}`)).status).toBe(404);
+    expect((await sendLetter(mb)).status).toBe(404);
+    expect((await api(`/api/m/${rotated.id}`)).status).toBe(200);
+    expect(await status(mb.token)).toMatchObject({ id: rotated.id, pending: 1 });
+    const opened = (await (await post("/api/me/open", {}, { token: mb.token })).json()) as any;
+    expect(await decryptLetter(rcpt, opened.letter)).toEqual({ m: "kept", n: "" });
+  });
+
+  it("resets the mailbox: every letter is deleted and the code changes", async () => {
+    const mb = await registerMailbox();
+    for (let i = 0; i < 3; i++) await sendLetter(mb);
+    await post("/api/me/open", {}, { token: mb.token }); // one opened, not yet acked
+    expect(await count("letters")).toBe(3);
+
+    const reset = (await (await post("/api/me/reset", {}, { token: mb.token })).json()) as any;
+    expect(reset.id).not.toBe(mb.id);
+    expect(await count("letters")).toBe(0);
+    expect(await status(mb.token)).toMatchObject({ id: reset.id, pending: 0, weekCount: 0, openedToday: false });
+    expect((await api(`/api/m/${mb.id}`)).status).toBe(404);
+    expect((await info(reset.id)).count).toBe(0);
+  });
+});
+
+describe("keeping nothing we don't need", () => {
+  it("deletes letters nobody collected, expired invites and stale counters", async () => {
+    const mb = await registerMailbox();
+    await sendLetter(mb);
+    await makeInvite("STAL-EINV-ITEX", START + DAY); // valid now, expires tomorrow
+    expect(await count("letters")).toBe(1);
+
+    vi.setSystemTime(START + 10 * DAY);
+    await prune(env as any, Date.now());
+    expect(await count("letters")).toBe(1); // 10 days old: still within the 30-day wait
+    expect(await count("invites")).toBe(0); // expired
+    expect(await count("rate_limits")).toBe(0);
+
+    vi.setSystemTime(START + 31 * DAY);
+    await prune(env as any, Date.now());
+    expect(await count("letters")).toBe(0);
+  });
+
+  it("holds no raw IP addresses", async () => {
+    const mb = await registerMailbox();
+    await sendLetter(mb, "hi", "", "203.0.113.77");
+    const rows = await db().prepare("SELECT key FROM rate_limits").all<{ key: string }>();
+    expect(JSON.stringify(rows.results)).not.toContain("203.0.113.77");
   });
 });

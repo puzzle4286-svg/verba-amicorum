@@ -56,3 +56,12 @@ button:disabled { opacity: 0.5; cursor: default; }
 .error { color: var(--error); margin: 0; }
 [hidden] { display: none !important; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Weekly meter */
+.meter { display: flex; flex-direction: column; gap: 4px; }
+.meter-label { display: flex; justify-content: space-between; font-weight: 500; }
+.num { font-variant-numeric: tabular-nums; color: var(--on-surface-variant); }
+.bar { height: 8px; border-radius: 4px; background: var(--surface-container-high); overflow: hidden; }
+#barFill { height: 100%; width: 0; background: var(--primary); transition: width 200ms ease-out; }
+a { color: var(--primary); }
+#captcha { min-height: 0; }

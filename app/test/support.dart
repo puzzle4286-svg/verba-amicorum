@@ -6,12 +6,14 @@ import 'package:http/testing.dart';
 import 'package:postbox/core/crypto.dart';
 import 'package:postbox/core/storage.dart';
 
-/// A letter made by the website's code for [vectorKeys] (see tools/gen-test-vector.mjs).
+/// A letter made by the website's code for [vectorAccount]'s key (see tools/gen-test-vector.mjs).
 final vector = jsonDecode(File('test/fixtures/vector.json').readAsStringSync()) as Map<String, dynamic>;
+
+const goodInvite = 'GOOD-CODE-0001';
 
 Future<Account> vectorAccount() async => Account(
   serverUrl: 'https://postbox.test',
-  id: 'abcdefghjk',
+  id: 'abcdefghjkmn',
   token: 'secret-token',
   keys: await LetterCrypto.fromPrivateKey(b64Decode(vector['privateKey'] as String)),
 );
@@ -20,56 +22,84 @@ Future<Account> vectorAccount() async => Account(
 class FakeServer {
   int pending = 1;
   bool paused = false;
-  String linkId = 'abcdefghjk';
   bool openedToday = false;
   int weekCount = 1;
   int capacity = 7;
+  String linkId = 'abcdefghjkmn';
+  bool inviteUsed = false;
+
+  /// Opened letters the app has not confirmed yet.
   final List<Map<String, dynamic>> opened = [];
   final List<http.Request> requests = [];
+
+  /// Make the server forget to delete (simulates the confirm call failing).
+  bool failAck = false;
+
+  Map<String, dynamic> get _status => {
+    'id': linkId,
+    'paused': paused,
+    'capacity': capacity,
+    'weekCount': weekCount,
+    'pending': pending,
+    'openedToday': openedToday,
+    'nextOpenAt': openedToday ? '2099-01-01T00:00:00.000Z' : null,
+  };
 
   MockClient get client => MockClient((req) async {
     requests.add(req);
     final auth = req.headers['authorization'];
-    Map<String, dynamic> ok(Object body, [int status = 200]) => {'s': status, 'b': body};
-    final r = switch ((req.method, req.url.path)) {
-      ('POST', '/api/mailboxes') => ok({'id': 'abcdefghjk', 'token': 'secret-token'}, 201),
-      _ when auth != 'Bearer secret-token' => {'s': 401, 'b': {'error': 'unauthorized'}},
-      ('GET', '/api/me') => ok({
-        'id': linkId,
-        'paused': paused,
-        'capacity': capacity,
-        'weekCount': weekCount,
-        'pending': pending,
-        'openedToday': openedToday,
-        'nextOpenAt': openedToday ? '2099-01-01T00:00:00.000Z' : null,
-      }),
+    (int, Object) ok(Object body, [int status = 200]) => (status, body);
+    (int, Object) fail(int status, String code) => (status, {'error': code});
+    final (status, body) = switch ((req.method, req.url.path)) {
+      ('POST', '/api/mailboxes') => _register(req),
+      _ when auth != 'Bearer secret-token' => fail(401, 'unauthorized'),
+      ('GET', '/api/me') => ok(_status),
+      ('GET', '/api/me/letters') => ok({'letters': opened}),
+      ('POST', '/api/me/open') => _open(),
+      ('POST', '/api/me/ack') => _ack(req),
       ('POST', '/api/me/pause') => () {
         paused = (jsonDecode(req.body) as Map)['paused'] as bool;
-        return ok({
-          'id': linkId, 'paused': paused, 'capacity': capacity, 'weekCount': weekCount,
-          'pending': pending, 'openedToday': openedToday, 'nextOpenAt': null,
-        });
+        return ok(_status);
       }(),
       ('POST', '/api/me/rotate-link') => () {
         linkId = 'newlinkid123';
         return ok({'id': linkId});
       }(),
-      ('GET', '/api/me/letters') => ok({'letters': opened.reversed.toList()}),
-      ('POST', '/api/me/open') => _open(),
-      _ => {'s': 404, 'b': {'error': 'not_found'}},
+      ('POST', '/api/me/reset') => () {
+        linkId = 'resetlinkid1';
+        pending = 0;
+        weekCount = 0;
+        opened.clear();
+        return ok({'id': linkId});
+      }(),
+      _ => fail(404, 'not_found'),
     };
-    return http.Response(jsonEncode(r['b']), r['s'] as int, headers: {'content-type': 'application/json'});
+    return http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
   });
 
-  Map<String, dynamic> _open() {
-    if (openedToday) return {'s': 429, 'b': {'error': 'already_opened_today'}};
-    if (pending == 0) return {'s': 404, 'b': {'error': 'nothing_waiting'}};
+  (int, Object) _register(http.Request req) {
+    final code = (jsonDecode(req.body) as Map)['inviteCode'];
+    if (code != goodInvite || inviteUsed) return (403, {'error': 'bad_invite_code'});
+    inviteUsed = true;
+    return (201, {'id': linkId, 'token': 'secret-token'});
+  }
+
+  (int, Object) _open() {
+    if (openedToday) return (429, {'error': 'already_opened_today'});
+    if (pending == 0) return (404, {'error': 'nothing_waiting'});
     pending--;
     openedToday = true;
     final l = vector['letter'] as Map<String, dynamic>;
     final now = DateTime.now().millisecondsSinceEpoch;
     final letter = {'id': 1, 'epk': l['epk'], 'n': l['n'], 'ct': l['ct'], 'receivedAt': now, 'openedAt': now};
     opened.add(letter);
-    return {'s': 200, 'b': {'letter': letter}};
+    return (200, {'letter': letter});
+  }
+
+  (int, Object) _ack(http.Request req) {
+    if (failAck) return (500, {'error': 'server_error'});
+    final ids = ((jsonDecode(req.body) as Map)['ids'] as List).cast<int>();
+    opened.removeWhere((l) => ids.contains(l['id']));
+    return (200, {'ok': true});
   }
 }

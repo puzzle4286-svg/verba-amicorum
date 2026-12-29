@@ -16,10 +16,19 @@ Deviations from the house UI guide and other choices worth remembering.
 - **D1, not KV.** The weekly cap and daily limit need atomic counting; KV is eventually consistent.
 - **Invite code.** Optional `INVITE_CODE` secret so only people you hand the code to can create a
   mailbox on your Cloudflare account.
-- **Proof of work instead of a CAPTCHA.** Turnstile needs the owner to create keys in the Cloudflare
-  dashboard and hands visitor data to a third party. A hash puzzle plus per-client limits needs no
-  setup. It slows scripts; it does not stop a determined attacker with many addresses.
-- **Rate limits live in D1.** Free-tier friendly (a few writes per letter), no extra Cloudflare
-  features needed. IPs are stored only as salted hashes, and expire.
+- **Turnstile for the human check.** Free, privacy-friendly, and on the same Cloudflare account. The site
+  key is public config; the secret is a Worker secret. An earlier hash-puzzle version was removed: it
+  slowed scripts but proved nothing about humans.
+- **Rate limits live in D1.** Free-tier friendly (a few writes per letter), no extra Cloudflare features
+  needed. IPs are stored only as salted hashes, and expire.
 - **Separate public link id.** The internal mailbox id never appears in a URL, so the link can be
   replaced without touching letters.
+- **The recipient code is the link id.** One identifier in two forms (a short typed code and a URL), so
+  guests can type it. 12 characters from a 31-letter alphabet (about 59 bits); wrong guesses are rate limited.
+- **Letters leave the server after delivery.** Opened letters are stored in the app, and the server deletes its
+  copy when the app confirms (`ack`). Two steps so a crash between "open" and "saved" can't lose a letter.
+  Trade-off: opened letters live on one device only.
+- **Week count on the mailbox row.** So letters can be deleted without losing the weekly cap or the
+  one-a-day limit.
+- **One-time invites, hashed.** The admin is the gatekeeper for the free tier; a leaked database reveals no
+  usable codes.

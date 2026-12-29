@@ -5,26 +5,12 @@ import 'package:http/http.dart' as http;
 
 import 'api.dart';
 import 'crypto.dart';
+import 'letter.dart';
 import 'storage.dart';
 
-/// An opened letter, decrypted on this device.
-class Letter {
-  const Letter({
-    required this.id,
-    required this.openedAt,
-    required this.receivedAt,
-    this.content,
-  });
+export 'letter.dart';
 
-  final int id;
-  final DateTime openedAt;
-  final DateTime receivedAt;
-
-  /// Null when the letter could not be decrypted.
-  final LetterContent? content;
-}
-
-/// App state: the account, what the server says, and decrypted letters.
+/// App state: the account, what the server says, and the letters saved on this device.
 class AppController extends ChangeNotifier {
   AppController(this._storage, {this._httpClient, DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -36,6 +22,8 @@ class AppController extends ChangeNotifier {
   Account? account;
   AppSettings settings = const AppSettings();
   MailboxStatus? status;
+
+  /// Opened letters, newest first. Stored on this device only.
   List<Letter> letters = const [];
   bool busy = false;
 
@@ -50,11 +38,17 @@ class AppController extends ChangeNotifier {
     final data = await _storage.load();
     account = data.account;
     settings = data.settings;
+    letters = data.letters;
     notifyListeners();
     if (account != null) {
       await refresh();
-      _poll = Timer.periodic(const Duration(minutes: 5), (_) => refresh());
+      _startPolling();
     }
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(minutes: 5), (_) => refresh());
   }
 
   @override
@@ -65,13 +59,15 @@ class AppController extends ChangeNotifier {
 
   void clearError() => error = null;
 
+  Future<void> _persist() =>
+      _storage.save(StoredData(account: account, settings: settings, letters: letters));
+
   /// The letter opened today, if any.
   Letter? get today {
     if (letters.isEmpty) return null;
     final now = _clock();
-    final l = letters.first;
-    final d = l.openedAt;
-    return d.year == now.year && d.month == now.month && d.day == now.day ? l : null;
+    final d = letters.first.openedAt;
+    return d.year == now.year && d.month == now.month && d.day == now.day ? letters.first : null;
   }
 
   Future<void> _guard(Future<void> Function() body) async {
@@ -90,11 +86,15 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Creates a new mailbox on [serverInput] with a fresh key pair.
-  Future<void> createMailbox(String serverInput, {String inviteCode = ''}) => _guard(() async {
+  /// Creates your mailbox on [serverInput] with a fresh key pair and a one-time [inviteCode].
+  Future<void> createMailbox(String serverInput, {required String inviteCode}) => _guard(() async {
     final server = normalizeServerUrl(serverInput);
     if (server == null) {
       error = 'Enter a server address like https://postbox.example.workers.dev';
+      return;
+    }
+    if (inviteCode.trim().isEmpty) {
+      error = 'Enter the invite code you were given.';
       return;
     }
     final keys = await LetterCrypto.generateKeyPair();
@@ -107,7 +107,8 @@ class AppController extends ChangeNotifier {
     await _adopt(Account(serverUrl: server, id: reg.id, token: reg.token, keys: keys));
   });
 
-  /// Restores a mailbox from a backup code.
+  /// Restores a mailbox from a backup code. Letters already opened are not part of it:
+  /// they were saved on the old device only.
   Future<void> restore(String code) => _guard(() async {
     final Account restored;
     try {
@@ -123,9 +124,8 @@ class AppController extends ChangeNotifier {
     account = a;
     status = null;
     letters = const [];
-    await _storage.save(StoredData(account: a, settings: settings));
-    _poll?.cancel();
-    _poll = Timer.periodic(const Duration(minutes: 5), (_) => refresh());
+    await _persist();
+    _startPolling();
     await _load();
   }
 
@@ -136,12 +136,28 @@ class AppController extends ChangeNotifier {
     final api = _api;
     status = await api.status();
     if (status!.linkId != account!.id) {
-      // The link was replaced from another device.
+      // The code was replaced from another device.
       account = account!.withLinkId(status!.linkId);
-      await _storage.save(StoredData(account: account, settings: settings));
+      await _persist();
     }
+
+    // Anything the server still holds as "opened" is saved here first, then confirmed.
     final remote = await api.openedLetters();
-    letters = [for (final r in remote) await _decrypt(r)];
+    if (remote.isEmpty) return;
+    final known = {for (final l in letters) l.id};
+    final added = [
+      for (final r in remote)
+        if (!known.contains(r.id)) await _decrypt(r),
+    ];
+    if (added.isNotEmpty) {
+      letters = [...letters, ...added]..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+      await _persist();
+    }
+    try {
+      await api.ack([for (final r in remote) r.id]); // the server deletes its copies
+    } on ApiException {
+      // Not fatal: the next refresh confirms them again.
+    }
   }
 
   Future<Letter> _decrypt(RemoteLetter r) async {
@@ -171,28 +187,37 @@ class AppController extends ChangeNotifier {
     status = await _api.setPaused(paused);
   });
 
-  /// Replaces the public link. The old one stops working at once.
+  /// Replaces the code and link. The old ones stop working at once; letters are kept.
   Future<void> rotateLink() => _guard(() async {
     final id = await _api.rotateLink();
     account = account!.withLinkId(id);
-    await _storage.save(StoredData(account: account, settings: settings));
+    await _persist();
+    status = await _api.status();
+  });
+
+  /// Starts over: deletes every letter (here and on the server) and replaces the code and link.
+  Future<void> resetMailbox() => _guard(() async {
+    final id = await _api.reset();
+    account = account!.withLinkId(id);
+    letters = const [];
+    await _persist();
     status = await _api.status();
   });
 
   Future<void> updateSettings(AppSettings s) async {
     settings = s;
     notifyListeners();
-    await _storage.save(StoredData(account: account, settings: s));
+    await _persist();
   }
 
-  /// Removes this mailbox from this device. Letters stay on the server,
-  /// encrypted, and can be read again with the backup key.
+  /// Removes this mailbox and its letters from this device. Restoring the backup key later
+  /// brings the mailbox back, but not letters that were already opened.
   Future<void> forgetDevice() async {
     _poll?.cancel();
     account = null;
     status = null;
     letters = const [];
-    await _storage.save(StoredData(settings: settings));
+    await _persist();
     notifyListeners();
   }
 }
