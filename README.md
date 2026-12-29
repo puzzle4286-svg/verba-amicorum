@@ -42,8 +42,8 @@ Needs 64-bit Linux with GTK 3 (any current desktop distribution). No root needed
 
 ```bash
 cd ~/Downloads
-curl -LO https://github.com/puzzle4286-svg/postbox/releases/latest/download/postbox-linux-x64.tar.gz
-curl -LO https://github.com/puzzle4286-svg/postbox/releases/latest/download/postbox-linux-x64.tar.gz.sha256
+curl -fLO https://github.com/puzzle4286-svg/postbox/releases/latest/download/postbox-linux-x64.tar.gz
+curl -fLO https://github.com/puzzle4286-svg/postbox/releases/latest/download/postbox-linux-x64.tar.gz.sha256
 sha256sum -c postbox-linux-x64.tar.gz.sha256
 tar -xzf postbox-linux-x64.tar.gz
 cd postbox && ./install.sh
