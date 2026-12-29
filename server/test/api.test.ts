@@ -441,6 +441,11 @@ describe("the server owner's overview", () => {
     expect((await admin("/invites", {}, "wrong")).status).toBe(401);
   });
 
+  it("does not count correct requests toward the guess limit", async () => {
+    const ip = "198.51.100.78";
+    for (let i = 0; i < 25; i++) expect((await admin("/mailboxes", { ip })).status).toBe(200);
+  });
+
   it("checks in at most every ten minutes", async () => {
     const a = await registerMailbox();
     await api("/api/me", { token: a.token });

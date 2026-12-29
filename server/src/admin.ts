@@ -6,14 +6,23 @@ import { HttpError, json, randomBytes, readJson, sha256Hex, type Env } from "./u
 
 async function requireAdmin(req: Request, env: Env, now: number) {
   if (!env.ADMIN_TOKEN) throw new HttpError(404, "not_found");
-  // Wrong guesses are limited per visitor, so the token cannot be guessed.
-  if (!(await hit(env, "admin", await clientKey(env, req), HOUR, 10, now))) throw new HttpError(429, "rate_limited");
+  // Wrong guesses are limited per visitor (10 an hour), so the token cannot be guessed. Correct requests
+  // do not count: the page makes several calls per action.
+  const who = await clientKey(env, req);
+  const window = Math.floor(now / HOUR);
+  const row = await env.DB.prepare("SELECT count FROM rate_limits WHERE key = ?1 AND window = ?2")
+    .bind(`adminfail:${who}`, window)
+    .first<{ count: number }>();
+  if ((row?.count ?? 0) >= 10) throw new HttpError(429, "rate_limited");
   const given = /^Bearer (.{1,200})$/.exec(req.headers.get("authorization") ?? "")?.[1] ?? "";
   // Compare hashes: same length, no early exit on the first wrong character.
   const [a, b] = await Promise.all([sha256Hex(given), sha256Hex(env.ADMIN_TOKEN)]);
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  if (diff !== 0) throw new HttpError(401, "unauthorized");
+  if (diff !== 0) {
+    await hit(env, "adminfail", who, HOUR, 10, now);
+    throw new HttpError(401, "unauthorized");
+  }
 }
 
 export async function listMailboxes(req: Request, env: Env, now: number) {
