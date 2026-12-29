@@ -25,9 +25,11 @@ Deviations from the house UI guide and other choices worth remembering.
   replaced without touching letters.
 - **The recipient code is the link id.** One identifier in two forms (a short typed code and a URL), so
   guests can type it. 12 characters from a 31-letter alphabet (about 59 bits); wrong guesses are rate limited.
-- **Letters leave the server after delivery.** Opened letters are stored in the app, and the server deletes its
-  copy when the app confirms (`ack`). Two steps so a crash between "open" and "saved" can't lose a letter.
-  Trade-off: opened letters live on one device only.
+- **Letters stay on the server through the week after they arrive.** Opening deletes nothing. Every device
+  downloads all the letters it lacks (future days included) and decrypts them locally, so opening each
+  device once a week is enough. One-a-day is enforced by the app using a `revealDay` the server assigns
+  to each letter (one per day, in order). Trade-off: the server holds ciphertext for 7 to 14 days, and
+  opened letters older than that live only on the devices that downloaded them (CSV export/import moves them).
 - **Week count on the mailbox row.** So letters can be deleted without losing the weekly cap or the
   one-a-day limit.
 - **One-time invites, hashed.** The admin is the gatekeeper for the free tier; a leaked database reveals no

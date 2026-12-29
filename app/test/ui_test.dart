@@ -44,7 +44,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      final server = FakeServer()..pending = 3;
+      final server = FakeServer(letters: 3);
       final c = AppController(MemoryStorage(StoredData(account: await vectorAccount())), httpClient: server.client);
       await pumpApp(tester, c);
 

@@ -1,6 +1,6 @@
 import { parseStyle, readStyle } from "./style";
 import { HOUR, checkPost, clientKey, hit, prune, verifyTurnstile } from "./security";
-import { DAY, clampOffset, dayStartUtc, nextWeekStartUtc, weekIndex } from "./time";
+import { DAY, clampOffset, localDay, nextWeekStartUtc, weekIndex } from "./time";
 import {
   Env,
   HttpError,
@@ -40,12 +40,12 @@ interface Mailbox {
   paused: number;
   week_idx: number;
   week_count: number;
-  last_open_at: number;
+  last_reveal_day: number;
   style: string;
 }
 
 const MAILBOX_COLS =
-  "id, link_id, public_key, tz_offset, weekly_capacity, paused, week_idx, week_count, last_open_at, style";
+  "id, link_id, public_key, tz_offset, weekly_capacity, paused, week_idx, week_count, last_reveal_day, style";
 
 /** Letters received in the current week. The counter lives on the mailbox row. */
 const weekCount = (mb: Mailbox, now: number) =>
@@ -150,16 +150,19 @@ async function postLetter(req: Request, env: Env, linkId: string, now: number) {
   await verifyTurnstile(env, captcha, req);
 
   const week = weekIndex(now, mb.tz_offset);
+  const today = localDay(now, mb.tz_offset);
   const [bumped] = await env.DB.batch([
     // Take a slot (resetting the counter when a new week starts); only succeeds while there is room.
+    // Also hands out the letter's day: today, or the day after the last one handed out (one letter a day).
     env.DB.prepare(
       `UPDATE mailboxes
-         SET week_idx = ?2, week_count = CASE WHEN week_idx = ?2 THEN week_count + 1 ELSE 1 END
+         SET week_idx = ?2, week_count = CASE WHEN week_idx = ?2 THEN week_count + 1 ELSE 1 END,
+             last_reveal_day = MAX(?3, last_reveal_day + 1)
        WHERE id = ?1 AND (week_idx <> ?2 OR week_count < weekly_capacity)`,
-    ).bind(mb.id, week),
+    ).bind(mb.id, week, today),
     env.DB.prepare(
-      `INSERT INTO letters (mailbox_id, week, epk, nonce, ct, received_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE changes() > 0`,
+      `INSERT INTO letters (mailbox_id, week, epk, nonce, ct, received_at, reveal_day)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, last_reveal_day FROM mailboxes WHERE id = ?1 AND changes() > 0`,
     ).bind(mb.id, week, epk, n, ct, now),
   ]);
   if (!bumped.meta.changes) throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
@@ -193,75 +196,41 @@ const letterJson = (r: Record<string, unknown>) => ({
   n: r.nonce,
   ct: r.ct,
   receivedAt: r.received_at,
+  revealDay: r.reveal_day,
   openedAt: r.opened_at,
 });
 
-const openedToday = (mb: Mailbox, now: number) => mb.last_open_at >= dayStartUtc(now, mb.tz_offset);
-
 async function status(env: Env, mb: Mailbox, now: number) {
-  const pending = await env.DB.prepare(
-    "SELECT COUNT(*) AS n FROM letters WHERE mailbox_id = ?1 AND opened_at IS NULL",
-  )
-    .bind(mb.id)
-    .first<{ n: number }>();
-  const today = openedToday(mb, now);
   return json({
     id: mb.link_id,
     paused: !!mb.paused,
     capacity: mb.weekly_capacity,
     weekCount: weekCount(mb, now),
-    pending: pending?.n ?? 0,
-    openedToday: today,
-    nextOpenAt: today ? new Date(dayStartUtc(now, mb.tz_offset) + DAY).toISOString() : null,
   });
 }
 
-/** Open the oldest unopened letter, at most one per local day. Atomic. */
-async function openNext(env: Env, mb: Mailbox, now: number) {
-  const dayStart = dayStartUtc(now, mb.tz_offset);
-  const [opened] = await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE letters SET opened_at = ?2
-       WHERE id = (SELECT id FROM letters WHERE mailbox_id = ?1 AND opened_at IS NULL ORDER BY id LIMIT 1)
-         AND NOT EXISTS (SELECT 1 FROM mailboxes WHERE id = ?1 AND last_open_at >= ?3)
-       RETURNING id, epk, nonce, ct, received_at, opened_at`,
-    ).bind(mb.id, now, dayStart),
-    env.DB.prepare("UPDATE mailboxes SET last_open_at = ?2 WHERE id = ?1 AND changes() > 0").bind(mb.id, now),
-  ]);
-  const row = opened.results[0] as Record<string, unknown> | undefined;
-  if (row) return json({ letter: letterJson(row) });
-
-  const fresh = await env.DB.prepare("SELECT last_open_at FROM mailboxes WHERE id = ?1")
-    .bind(mb.id)
-    .first<{ last_open_at: number }>();
-  if ((fresh?.last_open_at ?? 0) >= dayStart) {
-    throw new HttpError(429, "already_opened_today", { nextOpenAt: new Date(dayStart + DAY).toISOString() });
-  }
-  throw new HttpError(404, "nothing_waiting");
-}
-
-/** Letters opened but not yet confirmed saved by the app. Normally empty or one. */
-async function listOpened(env: Env, mb: Mailbox) {
+/** Every letter the server still holds for this mailbox: this week's and last week's. Devices download what they lack. */
+async function listLetters(env: Env, mb: Mailbox) {
   const res = await env.DB.prepare(
-    `SELECT id, epk, nonce, ct, received_at, opened_at FROM letters
-     WHERE mailbox_id = ?1 AND opened_at IS NOT NULL ORDER BY opened_at, id LIMIT 100`,
+    `SELECT id, epk, nonce, ct, received_at, reveal_day, opened_at FROM letters
+     WHERE mailbox_id = ?1 ORDER BY id LIMIT 200`,
   )
     .bind(mb.id)
     .all();
   return json({ letters: res.results.map(letterJson) });
 }
 
-/** The app has saved these letters: delete them from the server. */
-async function ack(req: Request, env: Env, mb: Mailbox) {
+/** A device opened these letters. Kept so the owner's other devices show them as opened too. */
+async function markOpened(req: Request, env: Env, mb: Mailbox, now: number) {
   const { ids } = await readJson(req);
   if (!Array.isArray(ids) || ids.length > 100 || !ids.every((i) => Number.isSafeInteger(i))) {
     throw new HttpError(400, "bad_request");
   }
   await env.DB.prepare(
-    `DELETE FROM letters WHERE mailbox_id = ?1 AND opened_at IS NOT NULL
+    `UPDATE letters SET opened_at = ?3 WHERE mailbox_id = ?1 AND opened_at IS NULL
        AND id IN (SELECT value FROM json_each(?2))`,
   )
-    .bind(mb.id, JSON.stringify(ids))
+    .bind(mb.id, JSON.stringify(ids), now)
     .run();
   return json({ ok: true });
 }
@@ -294,7 +263,7 @@ async function resetMailbox(env: Env, mb: Mailbox) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM letters WHERE mailbox_id = ?1").bind(mb.id),
     env.DB.prepare(
-      "UPDATE mailboxes SET link_id = ?1, week_idx = -1, week_count = 0, last_open_at = 0 WHERE id = ?2",
+      "UPDATE mailboxes SET link_id = ?1, week_idx = -1, week_count = 0, last_reveal_day = -1 WHERE id = ?2",
     ).bind(linkId, mb.id),
   ]);
   return json({ id: linkId });
@@ -315,9 +284,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     return postLetter(req, env, m[1], now);
   }
   if (pathname === "/api/me" && method === "GET") return status(env, await authenticate(req, env), now);
-  if (pathname === "/api/me/open" && method === "POST") return openNext(env, await authenticate(req, env), now);
-  if (pathname === "/api/me/letters" && method === "GET") return listOpened(env, await authenticate(req, env));
-  if (pathname === "/api/me/ack" && method === "POST") return ack(req, env, await authenticate(req, env));
+  if (pathname === "/api/me/letters" && method === "GET") return listLetters(env, await authenticate(req, env));
+  if (pathname === "/api/me/opened" && method === "POST") return markOpened(req, env, await authenticate(req, env), now);
   if (pathname === "/api/me/pause" && method === "POST") return setPaused(req, env, await authenticate(req, env), now);
   if (pathname === "/api/me/style" && method === "POST") return setStyle(req, env, await authenticate(req, env));
   if (pathname === "/api/me/rotate-link" && method === "POST") return rotateLink(env, await authenticate(req, env));

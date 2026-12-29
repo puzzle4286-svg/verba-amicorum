@@ -243,75 +243,79 @@ describe("owner", () => {
     expect((await api("/api/me", { token: "x".repeat(43) })).status).toBe(401);
   });
 
-  it("opens one letter a day, oldest first, and the owner can decrypt", async () => {
+  const letters = async (token: string) => (((await (await api("/api/me/letters", { token })).json()) as any).letters as any[]);
+  const today = () => Math.floor(Date.now() / DAY);
+
+  it("keeps letters for the device to download, one day apiece in order, and the owner can decrypt", async () => {
     const rcpt = await newRecipient();
     const mb = await registerMailbox(0, rcpt.publicKey);
     await sendLetter(mb, "first", "Ann");
     await sendLetter(mb, "second", "");
-    expect(await status(mb.token)).toMatchObject({ pending: 2, openedToday: false, weekCount: 2, capacity: 7, paused: false });
+    await sendLetter(mb, "third", "Cy");
+    expect(await status(mb.token)).toEqual({ id: mb.id, paused: false, capacity: 7, weekCount: 3 });
 
-    const o1 = await post("/api/me/open", {}, { token: mb.token });
-    expect(await decryptLetter(rcpt, ((await o1.json()) as any).letter)).toEqual({ m: "first", n: "Ann" });
-
-    const again = await post("/api/me/open", {}, { token: mb.token });
-    expect(again.status).toBe(429);
-    expect(((await again.json()) as any).nextOpenAt).toBe("2026-12-31T00:00:00.000Z");
-    expect(await status(mb.token)).toMatchObject({ pending: 1, openedToday: true });
-
-    vi.setSystemTime(START + DAY);
-    const o2 = await post("/api/me/open", {}, { token: mb.token });
-    expect(await decryptLetter(rcpt, ((await o2.json()) as any).letter)).toEqual({ m: "second", n: "" });
-
-    vi.setSystemTime(START + 2 * DAY);
-    expect((await post("/api/me/open", {}, { token: mb.token })).status).toBe(404);
+    const got = await letters(mb.token);
+    expect(got.map((l) => l.revealDay)).toEqual([today(), today() + 1, today() + 2]);
+    expect(got.map((l) => l.openedAt)).toEqual([null, null, null]);
+    expect(await Promise.all(got.map((l) => decryptLetter(rcpt, l)))).toEqual([
+      { m: "first", n: "Ann" },
+      { m: "second", n: "" },
+      { m: "third", n: "Cy" },
+    ]);
+    // Asking again gives the same letters: nothing is used up by downloading.
+    expect((await letters(mb.token)).map((l) => l.id)).toEqual(got.map((l) => l.id));
   });
 
-  it("deletes a letter from the server once the app confirms it saved it", async () => {
+  it("gives a letter that arrives after the queue ran dry today's day", async () => {
     const mb = await registerMailbox();
-    await sendLetter(mb, "keep me", "");
-    const opened = ((await (await post("/api/me/open", {}, { token: mb.token })).json()) as any).letter;
-
-    // Until confirmed, the server still holds it, so a crash can't lose the letter.
-    const before = (await (await api("/api/me/letters", { token: mb.token })).json()) as any;
-    expect(before.letters.map((l: any) => l.id)).toEqual([opened.id]);
-
-    expect((await post("/api/me/ack", { ids: [opened.id] }, { token: mb.token })).status).toBe(200);
-    expect(await count("letters")).toBe(0);
-    expect(((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters).toEqual([]);
-
-    // The week's count and the one-a-day limit don't depend on the deleted letter.
-    expect(await status(mb.token)).toMatchObject({ weekCount: 1, openedToday: true, pending: 0 });
-    await sendLetter(mb);
-    expect((await post("/api/me/open", {}, { token: mb.token })).status).toBe(429);
+    await sendLetter(mb, "a");
+    vi.setSystemTime(START + 3 * DAY);
+    await sendLetter(mb, "b");
+    expect((await letters(mb.token)).map((l) => l.revealDay)).toEqual([today() - 3, today()]);
   });
 
-  it("ack only deletes opened letters that belong to the caller", async () => {
+  it("remembers which letters were opened, once, and only for the caller's own letters", async () => {
     const a = await registerMailbox();
     const b = await registerMailbox();
-    await sendLetter(a);
-    await sendLetter(b);
-    const aid = (await db().prepare("SELECT id FROM letters WHERE mailbox_id = (SELECT id FROM mailboxes WHERE link_id = ?1)").bind(a.id).first<any>())!.id;
-    await post("/api/me/ack", { ids: [aid] }, { token: b.token }); // not b's letter
-    await post("/api/me/ack", { ids: [aid] }, { token: a.token }); // a's, but not opened yet
-    expect(await count("letters")).toBe(2);
-    expect((await post("/api/me/ack", { ids: "all" }, { token: a.token })).status).toBe(400);
+    await sendLetter(a, "one");
+    await sendLetter(a, "two");
+    await sendLetter(b, "other");
+    const [one, two] = await letters(a.token);
+    const [theirs] = await letters(b.token);
+
+    expect((await post("/api/me/opened", { ids: [one.id, theirs.id] }, { token: a.token })).status).toBe(200);
+    let after = await letters(a.token);
+    expect(after[0].openedAt).toBe(START);
+    expect(after[1].openedAt).toBeNull();
+    expect((await letters(b.token))[0].openedAt).toBeNull(); // not b's to mark from a
+
+    vi.setSystemTime(START + DAY);
+    await post("/api/me/opened", { ids: [one.id, two.id] }, { token: a.token });
+    after = await letters(a.token);
+    expect(after[0].openedAt).toBe(START); // the first time stays
+    expect(after[1].openedAt).toBe(START + DAY);
+    expect(await count("letters")).toBe(3); // opening deletes nothing
+
+    expect((await post("/api/me/opened", { ids: "all" }, { token: a.token })).status).toBe(400);
+    expect((await post("/api/me/opened", { ids: [one.id] })).status).toBe(401);
   });
 
   it("does not let someone else read the mailbox", async () => {
     const a = await registerMailbox();
     const b = await registerMailbox();
     await sendLetter(a);
-    expect((await status(b.token)).pending).toBe(0);
+    expect(await letters(b.token)).toEqual([]);
   });
 
-  it("uses the owner's time zone for 'a day'", async () => {
+  it("works out each letter's day in the owner's time zone", async () => {
     const mb = await registerMailbox(120); // UTC+2
+    vi.setSystemTime(Date.parse("2026-12-30T21:30:00Z")); // 23:30 local on the 30th
     await sendLetter(mb);
+    vi.setSystemTime(Date.parse("2026-12-30T22:30:00Z")); // 00:30 local on the 31st
     await sendLetter(mb);
-    vi.setSystemTime(Date.parse("2026-12-30T21:30:00Z")); // 23:30 local
-    expect((await post("/api/me/open", {}, { token: mb.token, tz: 120 })).status).toBe(200);
-    vi.setSystemTime(Date.parse("2026-12-30T22:30:00Z")); // 00:30 local: a new day
-    expect((await post("/api/me/open", {}, { token: mb.token, tz: 120 })).status).toBe(200);
+    const days = (await letters(mb.token)).map((l) => l.revealDay);
+    expect(days[1]).toBe(days[0] + 1);
+    expect(days[0]).toBe(Math.floor((Date.parse("2026-12-30T21:30:00Z") + 120 * 60_000) / DAY));
   });
 });
 
@@ -342,42 +346,53 @@ describe("owner controls", () => {
     expect((await api(`/api/m/${mb.id}`)).status).toBe(404);
     expect((await sendLetter(mb)).status).toBe(404);
     expect((await api(`/api/m/${rotated.id}`)).status).toBe(200);
-    expect(await status(mb.token)).toMatchObject({ id: rotated.id, pending: 1 });
-    const opened = (await (await post("/api/me/open", {}, { token: mb.token })).json()) as any;
-    expect(await decryptLetter(rcpt, opened.letter)).toEqual({ m: "kept", n: "" });
+    expect(await status(mb.token)).toMatchObject({ id: rotated.id });
+    const kept = (((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters as any[])[0];
+    expect(await decryptLetter(rcpt, kept)).toEqual({ m: "kept", n: "" });
   });
 
   it("resets the mailbox: every letter is deleted and the code changes", async () => {
     const mb = await registerMailbox();
     for (let i = 0; i < 3; i++) await sendLetter(mb);
-    await post("/api/me/open", {}, { token: mb.token }); // one opened, not yet acked
     expect(await count("letters")).toBe(3);
 
     const reset = (await (await post("/api/me/reset", {}, { token: mb.token })).json()) as any;
     expect(reset.id).not.toBe(mb.id);
     expect(await count("letters")).toBe(0);
-    expect(await status(mb.token)).toMatchObject({ id: reset.id, pending: 0, weekCount: 0, openedToday: false });
+    expect(await status(mb.token)).toMatchObject({ id: reset.id, weekCount: 0 });
     expect((await api(`/api/m/${mb.id}`)).status).toBe(404);
     expect((await info(reset.id)).count).toBe(0);
+    await sendLetter({ id: reset.id, publicKey: mb.publicKey });
+    expect(((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters[0].revealDay).toBe(Math.floor(Date.now() / DAY));
   });
 });
 
 describe("keeping nothing we don't need", () => {
-  it("deletes letters nobody collected, expired invites and stale counters", async () => {
+  it("keeps a letter through the week after it arrives, then deletes it; also expired invites and stale counters", async () => {
     const mb = await registerMailbox();
     await sendLetter(mb);
     await makeInvite("STAL-EINV-ITEX", START + DAY); // valid now, expires tomorrow
     expect(await count("letters")).toBe(1);
 
-    vi.setSystemTime(START + 10 * DAY);
+    vi.setSystemTime(START + 10 * DAY); // Saturday of the next week
     await prune(env as any, Date.now());
-    expect(await count("letters")).toBe(1); // 10 days old: still within the 30-day wait
+    expect(await count("letters")).toBe(1); // still within "this week and the next"
     expect(await count("invites")).toBe(0); // expired
     expect(await count("rate_limits")).toBe(0);
 
-    vi.setSystemTime(START + 31 * DAY);
+    vi.setSystemTime(START + 12 * DAY); // Monday, two weeks on
     await prune(env as any, Date.now());
     expect(await count("letters")).toBe(0);
+  });
+
+  it("opening a letter does not delete it", async () => {
+    const mb = await registerMailbox();
+    await sendLetter(mb);
+    const [l] = ((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters;
+    await post("/api/me/opened", { ids: [l.id] }, { token: mb.token });
+    vi.setSystemTime(START + 5 * DAY);
+    await prune(env as any, Date.now());
+    expect(await count("letters")).toBe(1);
   });
 
   it("holds no raw IP addresses", async () => {

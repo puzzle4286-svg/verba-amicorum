@@ -58,5 +58,21 @@ Future<StoredData> demoData(AppSettings settings, DateTime now) async {
         content: LetterContent(message: samples[i].$2, name: samples[i].$3),
       ),
   ];
+  // Two more, downloaded but not due yet (one opens a day).
+  final today = dayIndexOf(now);
+  letters.addAll([
+    Letter(
+      id: 101,
+      receivedAt: now.subtract(const Duration(hours: 5)),
+      revealDay: today + 1,
+      content: const LetterContent(message: 'Thinking of you today', name: 'Mia'),
+    ),
+    Letter(
+      id: 102,
+      receivedAt: now.subtract(const Duration(hours: 2)),
+      revealDay: today + 2,
+      content: const LetterContent(message: 'See you at the weekend!', name: ''),
+    ),
+  ]);
   return StoredData(account: account, settings: settings, letters: letters);
 }

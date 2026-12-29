@@ -33,10 +33,9 @@ The public `:id` is the **recipient code** in lower case without dashes (`abcdef
 | `POST /api/mailboxes {publicKey, tzOffset, inviteCode}` | app | `201 {id, token}` (`id` is the code). The token is shown once; the server keeps only its SHA-256. `403 bad_invite_code`, `429`. |
 | `GET /api/m/:id` | website | `{publicKey, paused, full, count, capacity, resetsAt, style, turnstileSiteKey}`. `style` is `{appearance, accent, font, bg}`: how the owner wants the page to look. |
 | `POST /api/m/:id/letters {v, epk, n, ct, captcha}` | website | `201`, or `409 mailbox_full {resetsAt}`, `423 mailbox_paused`, `403 bad_captcha`, `429 rate_limited`, `400 bad_letter`, `404` |
-| `GET /api/me` | app | `{id, paused, capacity, weekCount, pending, openedToday, nextOpenAt}` |
-| `POST /api/me/open` | app | `{letter}` (oldest unopened), or `429 already_opened_today`, `404 nothing_waiting` |
-| `GET /api/me/letters` | app | `{letters}`: opened letters the app has not confirmed yet (normally none or one) |
-| `POST /api/me/ack {ids}` | app | The app has saved these letters: the server deletes them |
+| `GET /api/me` | app | `{id, paused, capacity, weekCount}` |
+| `GET /api/me/letters` | app | `{letters}`: every letter the server holds (up to 200), each `{id, epk, n, ct, receivedAt, revealDay, openedAt}`. `revealDay` is the local day number (days since 1970) the letter may be opened; `openedAt` is null until some device reports it. |
+| `POST /api/me/opened {ids}` | app | Records that these letters were opened (once; nothing is deleted), so other devices show them as opened. |
 | `POST /api/me/pause {paused}` | app | status. While paused, senders get `423`. |
 | `POST /api/me/style {appearance, accent, font, bg}` | app | The look of your sending page. Only known names are accepted (`400 bad_style`). The app sends it when it closes, if it changed. |
 | `POST /api/me/rotate-link` | app | `{id}`: a new code. The old one stops working at once; letters are kept. |
@@ -47,10 +46,11 @@ The public `:id` is the **recipient code** in lower case without dashes (`abcdef
 - **Weekly cap**: at most `WEEKLY_CAPACITY` (default 7) letters per mailbox per calendar week
   (Monday to Sunday in the owner's time zone). The count lives on the mailbox row and is bumped in the
   same transaction that stores the letter, so concurrent senders cannot overshoot.
-- **One letter a day**: `open` hands out at most one letter per local day, oldest first, in one atomic
-  transaction. Unopened letters are never sent to the app early, so the limit holds even for a modified client.
-- **Delete after delivery**: an opened letter stays on the server until the app calls `ack` (so a crash
-  can't lose it), then it is deleted. Letters nobody collects are deleted after `LETTER_TTL_DAYS` (30).
+- **One letter a day**: each letter gets a `revealDay` on arrival: the later of its arrival day and the day
+  after the previous letter's. The app downloads everything but opens at most one per day, oldest first.
+  This is enforced by the app, not the server: the letters are ciphertext only the owner can read.
+- **Kept through the week after arrival**: opening deletes nothing. A daily job deletes letters from before
+  last week (in the owner's time zone), so a letter lives 7 to 14 days and one visit a week gets them all.
 - The owner's time zone is the last `X-Tz-Offset` the app sent.
 
 ## Invite codes

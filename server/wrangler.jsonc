@@ -23,8 +23,6 @@
 	"vars": {
 		// Letters a mailbox accepts per calendar week (Mon-Sun, owner's time zone).
 		"WEEKLY_CAPACITY": "7",
-		// A letter nobody collects is deleted after this many days.
-		"LETTER_TTL_DAYS": "30",
 		// Public Turnstile site key. Replace with yours (see README); the secret is a Worker secret.
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAHIW8dk2rf93fzZt"
 	},

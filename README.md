@@ -18,8 +18,9 @@ sender's browser ──encrypts──▶ Cloudflare Worker + D1 ◀──fetches
 - 7 letter fonts, 8 painted backgrounds, Light / Dark / Black, 14 accents.
 - Human check (Cloudflare Turnstile), per-visitor limits and invite-only mailboxes keep spam out.
 - Pause the mailbox, get a new code (letters are kept), or reset it.
-- Back up your key to restore on another computer. Export everything to CSV.
-- Opened letters live only on your computer; the server deletes its copy once the app has saved it.
+- Letters stay on the server through the week after they arrive. Each device downloads all of them (even
+  ones for later days) and opens one a day, so open every device once a week and none misses a letter.
+- Back up your key to restore on another computer. Export your letters to CSV and import them elsewhere.
 - Updates itself from GitHub Releases and keeps your data.
 
 ## Install (Linux)
@@ -64,7 +65,7 @@ then `git tag vX.Y.Z && git push origin vX.Y.Z`. The workflow publishes the Linu
 - The server sees metadata: when letters arrive and open, and counts. Letter length is hidden.
 - Someone with your code and many addresses can still slowly fill a week's slots. Pause the mailbox or
   get a new code if that happens.
-- Lose the device, lose your opened letters. The private key is a file in the app's data folder.
+- Letters older than the server's one to two weeks live only on the devices that downloaded them: export to CSV to move or keep them. The private key is a file in the app's data folder.
 - Emoji typed on the website may show as empty squares while typing (no outside fonts are loaded); the
   letter itself is fine.
 

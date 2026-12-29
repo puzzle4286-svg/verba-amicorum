@@ -32,9 +32,6 @@ class MailboxStatus {
     required this.paused,
     required this.capacity,
     required this.weekCount,
-    required this.pending,
-    required this.openedToday,
-    required this.nextOpenAt,
   });
 
   factory MailboxStatus.fromJson(Map<String, dynamic> j) => MailboxStatus(
@@ -42,11 +39,6 @@ class MailboxStatus {
     paused: j['paused'] as bool? ?? false,
     capacity: j['capacity'] as int,
     weekCount: j['weekCount'] as int,
-    pending: j['pending'] as int,
-    openedToday: j['openedToday'] as bool,
-    nextOpenAt: j['nextOpenAt'] == null
-        ? null
-        : DateTime.parse(j['nextOpenAt'] as String).toLocal(),
   );
 
   /// The id in the public link (changes when the owner makes a new link).
@@ -56,14 +48,11 @@ class MailboxStatus {
   final bool paused;
   final int capacity;
   final int weekCount;
-  final int pending;
-  final bool openedToday;
-  final DateTime? nextOpenAt;
 
   bool get full => weekCount >= capacity;
 }
 
-/// An encrypted letter as stored on the server.
+/// An encrypted letter as held by the server.
 class RemoteLetter {
   const RemoteLetter({
     required this.id,
@@ -71,6 +60,7 @@ class RemoteLetter {
     required this.nonce,
     required this.ct,
     required this.receivedAt,
+    required this.revealDay,
     required this.openedAt,
   });
 
@@ -80,7 +70,8 @@ class RemoteLetter {
     nonce: j['n'] as String,
     ct: j['ct'] as String,
     receivedAt: DateTime.fromMillisecondsSinceEpoch(j['receivedAt'] as int),
-    openedAt: DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
+    revealDay: j['revealDay'] as int,
+    openedAt: j['openedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
   );
 
   final int id;
@@ -88,7 +79,12 @@ class RemoteLetter {
   final String nonce;
   final String ct;
   final DateTime receivedAt;
-  final DateTime openedAt;
+
+  /// The local day this letter may be opened (one letter a day, in order).
+  final int revealDay;
+
+  /// When some device of yours opened it; null if none has.
+  final DateTime? openedAt;
 }
 
 /// Turns what the user typed into a base URL, or null if unusable.
@@ -130,13 +126,6 @@ class ApiClient {
   Future<MailboxStatus> status() async =>
       MailboxStatus.fromJson(await _send('GET', '/api/me'));
 
-  /// Opens today's letter. Throws [ApiException] `already_opened_today` or
-  /// `nothing_waiting` when there is none to open.
-  Future<RemoteLetter> openNext() async {
-    final body = await _send('POST', '/api/me/open', const {});
-    return RemoteLetter.fromJson(body['letter'] as Map<String, dynamic>);
-  }
-
   Future<MailboxStatus> setPaused(bool paused) async =>
       MailboxStatus.fromJson(await _send('POST', '/api/me/pause', {'paused': paused}));
 
@@ -155,8 +144,8 @@ class ApiClient {
   }) async =>
       _send('POST', '/api/me/style', {'appearance': appearance, 'accent': accent, 'font': font, 'bg': bg});
 
-  /// Tells the server these letters are saved on this device, so it can delete them.
-  Future<void> ack(List<int> ids) async => _send('POST', '/api/me/ack', {'ids': ids});
+  /// Tells the server these letters were opened, so your other devices show them as opened too.
+  Future<void> markOpened(List<int> ids) async => _send('POST', '/api/me/opened', {'ids': ids});
 
   /// Deletes every letter and replaces the code and link. Returns the new id.
   Future<String> reset() async {
@@ -164,8 +153,8 @@ class ApiClient {
     return body['id'] as String;
   }
 
-  /// Letters opened but not yet confirmed saved with [ack]. Normally empty.
-  Future<List<RemoteLetter>> openedLetters() async {
+  /// Every letter the server still holds: this week's and last week's. Download the ones you lack.
+  Future<List<RemoteLetter>> letters() async {
     final body = await _send('GET', '/api/me/letters');
     return [
       for (final l in body['letters'] as List<dynamic>)

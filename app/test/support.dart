@@ -20,32 +20,53 @@ Future<Account> vectorAccount() async => Account(
 
 /// A tiny in-memory stand-in for the Worker.
 class FakeServer {
-  int pending = 1;
+  FakeServer({DateTime Function()? clock, int letters = 1}) : _clock = clock ?? DateTime.now {
+    addLetters(letters);
+  }
+
+  final DateTime Function() _clock;
   bool paused = false;
 
   /// What the app last set as the sending page's look.
   Map<String, dynamic>? style;
-  bool openedToday = false;
   int weekCount = 1;
   int capacity = 7;
   String linkId = 'abcdefghjkmn';
   bool inviteUsed = false;
 
-  /// Opened letters the app has not confirmed yet.
-  final List<Map<String, dynamic>> opened = [];
+  /// The letters the server holds (all of them stay until the week is over).
+  final List<Map<String, dynamic>> letters = [];
   final List<http.Request> requests = [];
+  int _nextId = 1;
 
-  /// Make the server forget to delete (simulates the confirm call failing).
-  bool failAck = false;
+  /// Make "this letter was opened" calls fail (the app must tell the server later).
+  bool failOpened = false;
+
+  /// Adds [n] letters, one per day starting [fromDay] days from today (like the real server's queue).
+  void addLetters(int n, {int fromDay = 0}) {
+    final l = vector['letter'] as Map<String, dynamic>;
+    final today = _day(_clock());
+    for (var i = 0; i < n; i++) {
+      letters.add({
+        'id': _nextId++,
+        'epk': l['epk'],
+        'n': l['n'],
+        'ct': l['ct'],
+        'receivedAt': _clock().millisecondsSinceEpoch,
+        'revealDay': today + fromDay + i,
+        'openedAt': null,
+      });
+    }
+  }
+
+  static int _day(DateTime t) =>
+      ((t.millisecondsSinceEpoch + t.timeZoneOffset.inMilliseconds) / Duration.millisecondsPerDay).floor();
 
   Map<String, dynamic> get _status => {
     'id': linkId,
     'paused': paused,
     'capacity': capacity,
     'weekCount': weekCount,
-    'pending': pending,
-    'openedToday': openedToday,
-    'nextOpenAt': openedToday ? '2099-01-01T00:00:00.000Z' : null,
   };
 
   MockClient get client => MockClient((req) async {
@@ -57,9 +78,8 @@ class FakeServer {
       ('POST', '/api/mailboxes') => _register(req),
       _ when auth != 'Bearer secret-token' => fail(401, 'unauthorized'),
       ('GET', '/api/me') => ok(_status),
-      ('GET', '/api/me/letters') => ok({'letters': opened}),
-      ('POST', '/api/me/open') => _open(),
-      ('POST', '/api/me/ack') => _ack(req),
+      ('GET', '/api/me/letters') => ok({'letters': letters}),
+      ('POST', '/api/me/opened') => _opened(req),
       ('POST', '/api/me/style') => () {
         style = jsonDecode(req.body) as Map<String, dynamic>;
         return ok({'ok': true});
@@ -74,9 +94,8 @@ class FakeServer {
       }(),
       ('POST', '/api/me/reset') => () {
         linkId = 'resetlinkid1';
-        pending = 0;
         weekCount = 0;
-        opened.clear();
+        letters.clear();
         return ok({'id': linkId});
       }(),
       _ => fail(404, 'not_found'),
@@ -91,22 +110,12 @@ class FakeServer {
     return (201, {'id': linkId, 'token': 'secret-token'});
   }
 
-  (int, Object) _open() {
-    if (openedToday) return (429, {'error': 'already_opened_today'});
-    if (pending == 0) return (404, {'error': 'nothing_waiting'});
-    pending--;
-    openedToday = true;
-    final l = vector['letter'] as Map<String, dynamic>;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    final letter = {'id': 1, 'epk': l['epk'], 'n': l['n'], 'ct': l['ct'], 'receivedAt': now, 'openedAt': now};
-    opened.add(letter);
-    return (200, {'letter': letter});
-  }
-
-  (int, Object) _ack(http.Request req) {
-    if (failAck) return (500, {'error': 'server_error'});
+  (int, Object) _opened(http.Request req) {
+    if (failOpened) return (500, {'error': 'server_error'});
     final ids = ((jsonDecode(req.body) as Map)['ids'] as List).cast<int>();
-    opened.removeWhere((l) => ids.contains(l['id']));
+    for (final l in letters) {
+      if (ids.contains(l['id']) && l['openedAt'] == null) l['openedAt'] = _clock().millisecondsSinceEpoch;
+    }
     return (200, {'ok': true});
   }
 }

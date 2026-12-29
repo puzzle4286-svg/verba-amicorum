@@ -41,7 +41,7 @@ void main() {
     expect(await send('First letter ✉️', 'Ann'), 0);
     expect(await send('Second letter', ''), 0);
     await c.refresh();
-    expect(c.status!.pending, 2);
+    expect(c.waiting, hasLength(2));
     expect(c.status!.weekCount, 2);
     expect(c.today, isNull);
 
@@ -49,7 +49,7 @@ void main() {
     expect(c.error, isNull);
     expect(c.today!.content!.message, 'First letter ✉️');
     expect(c.today!.content!.name, 'Ann');
-    expect(storage.data.letters, hasLength(1));
+    expect(storage.data.letters, hasLength(2), reason: 'both letters were downloaded');
 
     await c.openToday(); // a second one the same day is refused
     expect(c.error, isNotNull);
@@ -66,7 +66,6 @@ void main() {
     // Reset: everything is gone and the old code stops working.
     await c.resetMailbox();
     expect(c.letters, isEmpty);
-    expect(c.status!.pending, 0);
     expect(c.account!.id, isNot(id));
     expect(await send('to the old code', ''), isNot(0));
   }, skip: server == null ? 'set VERBA_E2E_SERVER to run' : false);

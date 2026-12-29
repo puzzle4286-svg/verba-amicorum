@@ -4,6 +4,8 @@ import 'dart:io' show Process, ProcessStartMode, exit;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../theme/app_theme.dart';
+import '../theme/letter_style.dart';
 import 'api.dart';
 import 'crypto.dart';
 import 'export.dart';
@@ -65,7 +67,7 @@ class AppController extends ChangeNotifier {
     account = data.account;
     settings = data.settings;
     _sentLook = data.sentLook;
-    letters = [...data.letters]..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+    letters = _sorted(data.letters);
     notifyListeners();
     final u = updater;
     if (u != null && u.canSelfUpdate) {
@@ -160,13 +162,41 @@ class AppController extends ChangeNotifier {
   Future<void> _persist() =>
       _storage.save(StoredData(account: account, settings: settings, letters: letters, sentLook: _sentLook));
 
+  /// Newest first: by when it was opened, then by when it arrived.
+  static List<Letter> _sorted(Iterable<Letter> all) => [...all]
+    ..sort((a, b) {
+      final byOpen = (b.openedAt ?? b.receivedAt).compareTo(a.openedAt ?? a.receivedAt);
+      return byOpen != 0 ? byOpen : b.id.compareTo(a.id);
+    });
+
   /// The letter opened today, if any.
   Letter? get today {
-    if (letters.isEmpty) return null;
     final now = _clock();
-    final d = letters.first.openedAt;
-    return d.year == now.year && d.month == now.month && d.day == now.day ? letters.first : null;
+    for (final l in letters) {
+      final d = l.openedAt;
+      if (d != null && d.year == now.year && d.month == now.month && d.day == now.day) return l;
+    }
+    return null;
   }
+
+  /// Letters downloaded but not opened yet, in the order they open (one a day).
+  List<Letter> get waiting =>
+      [for (final l in letters) if (!l.opened) l]..sort((a, b) {
+        final byDay = a.revealDay.compareTo(b.revealDay);
+        return byDay != 0 ? byDay : a.id.compareTo(b.id);
+      });
+
+  /// The letter you may open today: the first waiting one whose day has come.
+  Letter? get nextDue {
+    final day = dayIndexOf(_clock());
+    for (final l in waiting) {
+      if (l.revealDay <= day) return l;
+    }
+    return null;
+  }
+
+  /// Nothing opened yet today, and one is ready.
+  bool get canOpen => today == null && nextDue != null;
 
   Future<void> _guard(Future<void> Function() body) async {
     if (busy) return;
@@ -239,46 +269,148 @@ class AppController extends ChangeNotifier {
       await _persist();
     }
 
-    // Anything the server still holds as "opened" is saved here first, then confirmed.
-    final remote = await api.openedLetters();
-    if (remote.isEmpty) return;
-    final known = {for (final l in letters) l.id};
-    final added = [
-      for (final r in remote)
-        if (!known.contains(r.id)) await _decrypt(r),
-    ];
-    if (added.isNotEmpty) {
-      letters = [...letters, ...added]..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+    await _syncLetters(api);
+  }
+
+  /// Downloads every letter the server holds that this device lacks, and swaps "opened" with it.
+  /// The server keeps letters through the week after they arrive, so one visit a week gets them all.
+  Future<void> _syncLetters(ApiClient api) async {
+    final remote = await api.letters();
+    final local = {for (final l in letters) l.id: l};
+    final next = [...letters];
+    var changed = false;
+    for (final r in remote) {
+      final l = local[r.id];
+      if (l == null) {
+        next.add(Letter(
+          id: r.id,
+          receivedAt: r.receivedAt,
+          openedAt: r.openedAt,
+          revealDay: r.revealDay,
+          content: await _decrypt(r),
+        ));
+        changed = true;
+      } else if (!l.opened && r.openedAt != null) {
+        next[next.indexOf(l)] = l.markOpened(r.openedAt!); // opened on another device
+        changed = true;
+      }
+    }
+    if (changed) {
+      letters = _sorted(next);
       await _persist();
     }
-    try {
-      await api.ack([for (final r in remote) r.id]); // the server deletes its copies
-    } on ApiException {
-      // Not fatal: the next refresh confirms them again.
+    // Tell the server about letters opened here, so other devices see them as opened.
+    final unreported = [
+      for (final r in remote)
+        if (r.openedAt == null && (local[r.id]?.opened ?? false)) r.id,
+    ];
+    if (unreported.isNotEmpty) {
+      try {
+        await api.markOpened(unreported);
+      } on ApiException {
+        // Not fatal: the next refresh tells it again.
+      }
     }
   }
 
-  Future<Letter> _decrypt(RemoteLetter r) async {
-    LetterContent? content;
+  Future<LetterContent?> _decrypt(RemoteLetter r) async {
     try {
-      content = await LetterCrypto.decrypt(keys: account!.keys, epk: r.epk, nonce: r.nonce, ct: r.ct);
+      return await LetterCrypto.decrypt(keys: account!.keys, epk: r.epk, nonce: r.nonce, ct: r.ct);
     } on Object {
-      content = null;
+      return null;
     }
-    return Letter(id: r.id, openedAt: r.openedAt, receivedAt: r.receivedAt, content: content);
   }
 
-  /// Opens the next waiting letter (one per day).
+  /// Opens today's letter (one a day). The letters are already on this device, so this works offline.
   Future<void> openToday() => _guard(() async {
     try {
-      await _api.openNext();
-    } on ApiException catch (e) {
-      // Out of step with the server (e.g. opened on another device): resync.
-      if (e.code != 'already_opened_today' && e.code != 'nothing_waiting') rethrow;
-      error = e.message;
+      await _load(); // pick up anything new first; being offline is fine
+    } on Object {
+      // Carry on with what is here.
     }
-    await _load();
+    if (today != null) {
+      error = 'You already opened a letter today.';
+      return;
+    }
+    final next = nextDue;
+    if (next == null) {
+      error = 'No letters are waiting.';
+      return;
+    }
+    final now = _clock();
+    letters = _sorted([for (final l in letters) l.id == next.id ? l.markOpened(now) : l]);
+    await _persist();
+    try {
+      await _api.markOpened([next.id]);
+    } on Object {
+      // The next refresh tells the server.
+    }
   });
+
+  /// Adds the letters (and settings) from an exported CSV file. Returns a sentence saying what happened.
+  Future<String> importCsv(String csv) async {
+    final ImportedFile file;
+    try {
+      file = parseExportCsv(csv);
+    } on FormatException catch (e) {
+      return e.message;
+    }
+    String key(Letter l) => '${l.receivedAt.millisecondsSinceEpoch}|${l.content?.name}|${l.content?.message}';
+    final have = {for (final l in letters) key(l): l};
+    var nextId = letters.fold<int>(0, (m, l) => l.id < m ? l.id : m) - 1;
+    final next = [...letters];
+    var added = 0, updated = 0, same = 0;
+    for (final l in file.letters) {
+      final existing = have[key(l)];
+      if (existing == null) {
+        final made = Letter(
+          id: nextId--,
+          receivedAt: l.receivedAt,
+          openedAt: l.openedAt,
+          content: l.content,
+        );
+        next.add(made);
+        have[key(made)] = made;
+        added++;
+      } else if (!existing.opened) {
+        next[next.indexOf(existing)] = existing.markOpened(l.openedAt!); // opened on the other device
+        updated++;
+      } else {
+        same++;
+      }
+    }
+    var restored = false;
+    T? pick<T extends Enum>(List<T> values, String? name) {
+      for (final v in values) {
+        if (v.name == name) return v;
+      }
+      return null;
+    }
+
+    final s = file.settings;
+    final newSettings = settings.copyWith(
+      appearance: pick(AppearanceMode.values, s['appearance']),
+      accent: pick(AccentPalette.values, s['accent']),
+      style: pick(AppStyle.values, s['style']),
+      letterFont: pick(LetterFont.values, s['letter_font']),
+      letterBg: pick(LetterBg.values, s['letter_background']),
+    );
+    if (newSettings.siteLook != settings.siteLook || newSettings.style != settings.style) {
+      settings = newSettings;
+      restored = true;
+    }
+    letters = _sorted(next);
+    await _persist();
+    notifyListeners();
+    final parts = [
+      '$added ${added == 1 ? 'letter' : 'letters'} added',
+      if (updated > 0) '$updated marked as opened',
+      if (same > 0) '$same already here',
+      if (file.skipped > 0) '${file.skipped} skipped',
+      if (restored) 'settings restored',
+    ];
+    return 'Imported: ${parts.join(', ')}.';
+  }
 
   /// Stops (or resumes) accepting letters.
   Future<void> setPaused(bool paused) => _guard(() async {

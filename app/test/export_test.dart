@@ -6,6 +6,7 @@ import 'package:verba_amicorum/core/crypto.dart';
 import 'package:verba_amicorum/core/export.dart';
 import 'package:verba_amicorum/core/storage.dart';
 import 'package:verba_amicorum/core/version.dart';
+import 'package:verba_amicorum/theme/letter_style.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 29, 10);
@@ -15,6 +16,31 @@ void main() {
     receivedAt: DateTime.utc(2026, 12, 27, 9),
     content: LetterContent(message: msg, name: name),
   );
+
+  test('an export can be read back exactly, odd characters and all', () {
+    final tricky = ['Hello, "world"\nline two', '=SUM(1)', "'=already quoted", '+1 me too', 'Ünïcode ✉️ 😀', "it's fine", ' spaced '];
+    final csv = buildExportCsv(
+      letters: [for (var i = 0; i < tricky.length; i++) letter(i + 1, tricky[i], i.isEven ? 'Sam' : '')],
+      settings: const AppSettings(letterBg: LetterBg.ocean),
+      now: now,
+    );
+    final back = parseExportCsv(csv);
+    expect([for (final l in back.letters) l.content!.message], tricky);
+    expect([for (final l in back.letters) l.content!.name], [for (var i = 0; i < tricky.length; i++) i.isEven ? 'Sam' : '']);
+    expect(back.letters.first.openedAt!.toUtc(), DateTime.utc(2026, 12, 28, 9));
+    expect(back.letters.first.receivedAt.toUtc(), DateTime.utc(2026, 12, 27, 9));
+    expect(back.settings['letter_background'], 'ocean');
+    expect(back.skipped, 0);
+  });
+
+  test('only opened letters are exported, and a file that is not an export is refused', () {
+    final unopened = Letter(id: 9, receivedAt: now, revealDay: 5, content: const LetterContent(message: 'later', name: ''));
+    final csv = buildExportCsv(letters: [letter(1, 'seen', ''), unopened], settings: const AppSettings(), now: now);
+    expect(csv, contains('seen'));
+    expect(csv, isNot(contains('later')));
+    expect(() => parseExportCsv('hello,world\n1,2'), throwsFormatException);
+    expect(() => parseExportCsv(''), throwsFormatException);
+  });
 
   test('CSV has the settings and every letter, quoted properly', () {
     final csv = buildExportCsv(

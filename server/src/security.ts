@@ -1,3 +1,4 @@
+import { weekIndex } from "./time";
 import { Env, HttpError, b64url, intVar, randomBytes, sha256Hex } from "./util";
 
 export const HOUR = 3_600_000;
@@ -77,12 +78,20 @@ export async function hit(
 
 /** Housekeeping, run daily: forget anything that has served its purpose. */
 export async function prune(env: Env, now: number) {
-  const ttl = intVar(env.LETTER_TTL_DAYS, 30, 1, 365) * 86_400_000;
   await env.DB.batch([
     env.DB.prepare("DELETE FROM rate_limits WHERE expires_at < ?1").bind(now),
     env.DB.prepare("DELETE FROM invites WHERE expires_at < ?1").bind(now),
-    env.DB.prepare("DELETE FROM letters WHERE received_at < ?1").bind(now - ttl),
   ]);
+  // A letter is kept through the end of the week after the one it arrived in (7 to 14 days), so a device
+  // that is opened once a week always catches every letter. Weeks are the owner's, so go by time zone.
+  const zones = await env.DB.prepare("SELECT DISTINCT tz_offset FROM mailboxes").all<{ tz_offset: number }>();
+  await env.DB.batch(
+    zones.results.map((z) =>
+      env.DB.prepare(
+        "DELETE FROM letters WHERE week < ?1 AND mailbox_id IN (SELECT id FROM mailboxes WHERE tz_offset = ?2)",
+      ).bind(weekIndex(now, z.tz_offset) - 1, z.tz_offset),
+    ),
+  );
 }
 
 // ---- Human check (Cloudflare Turnstile) -----------------------------------------

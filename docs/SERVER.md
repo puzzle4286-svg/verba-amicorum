@@ -59,9 +59,9 @@ Mailboxes that already exist are not affected.
 
 Only what it needs, and nothing longer:
 
-- A letter, encrypted, from when it arrives until you open it and the app confirms it saved it. Then it
-  is deleted. Letters nobody collects are deleted after 30 days (`LETTER_TTL_DAYS`).
-- On your mailbox row: public key, hashed token, code, the week's letter count, when you last opened
-  one, and your look (theme, accent, font, background). No sender names, no text, no history.
+- A letter, encrypted, from when it arrives until the end of the following week (7 to 14 days), whether
+  or not you opened it. Your devices download it meanwhile. Then a daily job deletes it.
+- On your mailbox row: public key, hashed token, code, the week's letter count, the day the last letter
+  opens, and your look (theme, accent, font, background). No sender names, no text, no history.
 - Invite codes, as hashes, until used or expired. Rate-limit counters keyed by a salted hash of the
   visitor's IP, deleted within two days. A daily job cleans up.

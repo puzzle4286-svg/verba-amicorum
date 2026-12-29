@@ -20,7 +20,7 @@ class TodayScreen extends StatelessWidget {
       builder: (context, _) {
         final c = controller;
         final status = c.status;
-        final canOpen = status != null && !status.openedToday && status.pending > 0;
+        final canOpen = c.canOpen;
         return Column(
           children: [
             Expanded(
@@ -90,7 +90,7 @@ class TodayScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   _PastLetters(bg: c.settings.letterBg, font: c.settings.letterFont, letters: [
                     for (final l in c.letters)
-                      if (l != c.today) l,
+                      if (l.opened && l != c.today) l,
                   ]),
                 ],
               ),
@@ -127,7 +127,7 @@ class _Hero extends StatelessWidget {
     final status = controller.status;
     final letter = controller.today;
 
-    if (status == null) {
+    if (status == null && controller.letters.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
         child: Center(child: Text(controller.busy ? 'Loading…' : 'Could not load your mailbox.', style: muted)),
@@ -136,7 +136,7 @@ class _Hero extends StatelessWidget {
 
     if (letter != null) {
       final name = authorOf(letter);
-      final more = status.pending;
+      final more = controller.waiting.length;
       final bg = controller.settings.letterBg;
       final family = controller.settings.letterFont.family;
       return Column(
@@ -173,13 +173,14 @@ class _Hero extends StatelessWidget {
       );
     }
 
-    if (status.pending > 0) {
+    final waiting = controller.waiting.length;
+    if (waiting > 0) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 24),
         child: Column(
           children: [
             Text(
-              '${status.pending}',
+              '$waiting',
               style: theme.textTheme.displayMedium?.copyWith(
                 fontWeight: FontWeight.w500,
                 color: scheme.primary,
@@ -187,7 +188,7 @@ class _Hero extends StatelessWidget {
                 shadows: Neon.textGlow(context, scheme.primary),
               ),
             ),
-            Text(status.pending == 1 ? 'letter waiting' : 'letters waiting', style: muted),
+            Text(waiting == 1 ? 'letter waiting' : 'letters waiting', style: muted),
           ],
         ),
       );
@@ -250,7 +251,7 @@ class _PastLetters extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final sorted = [...letters]..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+    final sorted = [...letters]..sort((a, b) => b.openedAt!.compareTo(a.openedAt!));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -283,7 +284,7 @@ class _PastLetters extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${authorOf(l)} · ${dayLabel(l.openedAt)}',
+                        '${authorOf(l)} · ${dayLabel(l.openedAt!)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontFamily: font.family, fontSize: 14, color: bg.inkSoft),

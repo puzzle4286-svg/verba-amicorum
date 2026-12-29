@@ -1,3 +1,4 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,6 +21,15 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   AppController get c => widget.controller;
+
+  Future<void> _import() async {
+    final file = await openFile(
+      acceptedTypeGroups: const [XTypeGroup(label: 'CSV', extensions: ['csv'])],
+    );
+    if (file == null) return;
+    final message = await c.importCsv(await file.readAsString());
+    if (mounted) snack(context, message);
+  }
 
   Future<void> _reset() async {
     final yes = await showDialog<bool>(
@@ -268,8 +278,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.key),
               title: const Text('Backup key'),
               subtitle: const Text(
-                'Brings your mailbox back on a new device. Opened letters are saved '
-                'on this device only, so they are not in it. Keep it private.',
+                'Brings your mailbox back on a new device, which then downloads the letters the '
+                'server still holds. Opened letters older than that come with Import. Keep it private.',
               ),
               trailing: const Icon(Icons.copy),
               onTap: () => copyText(context, a.backupCode(), 'Backup key copied'),
@@ -286,6 +296,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 final path = await c.exportCsv();
                 if (path != null && context.mounted) snack(context, 'Saved to $path');
               },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.file_upload_outlined),
+              title: const Text('Import from CSV'),
+              subtitle: const Text(
+                'Adds the letters and settings from a file you exported on another device. '
+                'Letters you already have are not added twice.',
+              ),
+              enabled: !c.busy,
+              onTap: _import,
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,

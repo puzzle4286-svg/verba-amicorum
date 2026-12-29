@@ -3,8 +3,6 @@ export interface Env {
   ASSETS: Fetcher;
   /** Letters per mailbox per week. Default 7. */
   WEEKLY_CAPACITY?: string;
-  /** Days a letter may wait on the server before it is deleted. Default 30. */
-  LETTER_TTL_DAYS?: string;
   /** Turnstile public site key (shown to the sending page). */
   TURNSTILE_SITE_KEY?: string;
   /** Turnstile secret key (`wrangler secret put TURNSTILE_SECRET`). Letters are refused without it. */
