@@ -20,6 +20,9 @@ class _SetupScreenState extends State<SetupScreen> {
   final _server = TextEditingController(text: defaultServer);
   final _invite = TextEditingController();
 
+  /// Whether the server field is shown: always when the build has no built-in server.
+  bool _ownServer = defaultServer.isEmpty;
+
   AppController get c => widget.controller;
 
   @override
@@ -92,16 +95,19 @@ class _SetupScreenState extends State<SetupScreen> {
                     style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 24),
-                  TextField(
-                    controller: _server,
-                    keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      labelText: 'Server',
-                      hintText: 'e.g. https://verba-amicorum.you.workers.dev',
+                  // A build that knows its server doesn't ask; the field is one tap away.
+                  if (_ownServer) ...[
+                    TextField(
+                      controller: _server,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(
+                        border: OutlineInputBorder(),
+                        labelText: 'Server',
+                        hintText: 'e.g. https://verba-amicorum.you.workers.dev',
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
+                    const SizedBox(height: 8),
+                  ],
                   TextField(
                     controller: _invite,
                     textCapitalization: TextCapitalization.characters,
@@ -125,6 +131,11 @@ class _SetupScreenState extends State<SetupScreen> {
                     onPressed: c.busy ? null : _restore,
                     child: const Text('Restore from backup key'),
                   ),
+                  if (!_ownServer)
+                    TextButton(
+                      onPressed: () => setState(() => _ownServer = true),
+                      child: const Text('Use a different server'),
+                    ),
                 ],
               ),
             ),

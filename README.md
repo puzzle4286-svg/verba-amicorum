@@ -35,8 +35,8 @@ Installs for your user into `~/.local/share/verba-amicorum` with an app menu ent
 bash ~/.local/share/verba-amicorum/install.sh --uninstall           # add --purge to delete your data too
 ```
 
-On first start, enter the server address and the one-time **invite code** from whoever runs the server,
-then share your code from **Settings > Mailbox** and copy your **backup key** from **Settings > Backup and
+On first start, enter the one-time **invite code** from whoever runs the server (the release build already
+knows the server; **Use a different server** changes it), then share your code from **Settings > Mailbox** and copy your **backup key** from **Settings > Backup and
 data**. Windows and macOS builds are possible (it is Flutter) but untested and do not self-update.
 
 ## Run your own server
