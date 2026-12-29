@@ -202,7 +202,13 @@ class AppController extends ChangeNotifier {
     try {
       await body();
     } on ApiException catch (e) {
-      error = e.message;
+      if (e.status == 401 && account != null) {
+        // The server no longer knows this mailbox: removed for inactivity, or by the server owner.
+        mailboxRemoved = true;
+        _poll?.cancel();
+      } else {
+        error = e.message;
+      }
     } on Object catch (e) {
       error = 'Could not complete that: $e';
     } finally {
@@ -433,6 +439,26 @@ class AppController extends ChangeNotifier {
     await _persist();
   }
 
+  /// Set when the server says this mailbox is gone (it was removed for being unused for 6 months, or deleted
+  /// by the server owner). Letters already on this device stay here.
+  bool mailboxRemoved = false;
+
+  /// After [mailboxRemoved]: leaves the dead mailbox and goes to the first screen to set up a new one. The
+  /// letters that were shown are kept (renumbered, like imported ones); the ones not shown yet are lost.
+  Future<void> startOver() async {
+    var id = -1;
+    letters = _sorted([
+      for (final l in letters)
+        if (l.opened) Letter(id: id--, receivedAt: l.receivedAt, openedAt: l.openedAt, content: l.content),
+    ]);
+    mailboxRemoved = false;
+    account = null;
+    status = null;
+    _sentLook = null;
+    await _persist();
+    notifyListeners();
+  }
+
   /// Removes this mailbox and its letters from this device. Restoring the backup key later
   /// brings the mailbox back, but not letters that were already opened.
   Future<void> forgetDevice() async {
@@ -440,6 +466,7 @@ class AppController extends ChangeNotifier {
     account = null;
     status = null;
     letters = const [];
+    mailboxRemoved = false;
     _sentLook = null;
     await _persist();
     notifyListeners();

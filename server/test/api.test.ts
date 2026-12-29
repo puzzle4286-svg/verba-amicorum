@@ -498,12 +498,26 @@ describe("keeping nothing we don't need", () => {
     await prune(env as any, Date.now());
     expect(await count("letters")).toBe(1); // still within "this week and the next"
     const unused = await db().prepare("SELECT COUNT(*) AS n FROM invites WHERE used_at IS NULL").first<{ n: number }>();
-    expect(unused!.n).toBe(0); // expired more than a week ago (the used one stays, as dates only)
+    expect(unused!.n).toBe(0); // expired (the used one stays, as dates only)
     expect(await count("rate_limits")).toBe(0);
 
     vi.setSystemTime(START + 14 * DAY); // Monday, two weeks on
     await prune(env as any, Date.now());
     expect(await count("letters")).toBe(0);
+  });
+
+  it("deletes a mailbox nobody has used for six months, and keeps one that checked in", async () => {
+    const idle = await registerMailbox();
+    const active = await registerMailbox();
+    await sendLetter(idle);
+    vi.setSystemTime(START + 150 * DAY);
+    await api("/api/me", { token: active.token }); // the app checks in
+    vi.setSystemTime(START + 190 * DAY);
+    await prune(env as any, Date.now());
+    expect(await count("mailboxes")).toBe(1);
+    expect(await count("letters")).toBe(0);
+    expect((await api("/api/me", { token: active.token })).status).toBe(200);
+    expect((await api("/api/me", { token: idle.token })).status).toBe(401);
   });
 
   it("opening a letter does not delete it", async () => {

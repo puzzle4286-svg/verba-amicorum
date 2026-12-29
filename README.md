@@ -73,7 +73,8 @@ What is collected, and nothing else. There are no accounts with email or phone, 
 - The look you chose (theme, accent, font, background), shown on your sending page.
 - Counters: letters this week, and which day the next letter shows.
 - Each letter, encrypted, with when it arrived and when it was shown. Deleted by the end of the week after it arrived (7 to 14 days).
-- Invite codes: the code until it is used, then only when it was made, given out and used.
+- Invite codes: the code until it is used, then only when it was made, given out and used. A code nobody uses is deleted when it expires.
+- A mailbox whose app has not checked in for 6 months is deleted automatically, letters included. The app then tells its owner that the mailbox was removed (it keeps the letters already shown) and offers to set up a new one with a new invite code. The server owner can also delete a mailbox, which looks the same to the app.
 
 The server does **not** keep names, emails, message text, sender names, or sender IP addresses. Because the server is on Cloudflare, Cloudflare sees every request to it as the host does (IP address, time, URL), like any hosted website. The server owner can see, on a private admin page, which mailboxes exist, when each was last used, and letters as encrypted text; never the text itself.
 

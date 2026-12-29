@@ -25,6 +25,10 @@ class TodayScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
                 children: [
+                  if (c.mailboxRemoved) ...[
+                    _RemovedNotice(controller: c),
+                    const SizedBox(height: 16),
+                  ],
                   Row(
                     children: [
                       Expanded(
@@ -96,6 +100,43 @@ class TodayScreen extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Shown when the server no longer has this mailbox.
+class _RemovedNotice extends StatelessWidget {
+  const _RemovedNotice({required this.controller});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'This mailbox was removed from the server',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: scheme.onErrorContainer),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'It was either unused for 6 months, or the server owner deleted it. Your code no longer '
+              'works and no new letters can arrive. The letters you already opened stay on this device. '
+              'To keep going, set up a new mailbox with a new invite code.',
+              style: TextStyle(color: scheme.onErrorContainer),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: controller.startOver, child: const Text('Set up a new mailbox')),
+          ],
+        ),
+      ),
     );
   }
 }

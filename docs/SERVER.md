@@ -86,4 +86,10 @@ Paste the token from `.admin-token` into the page. Without the secret the page's
 The admin page makes invite codes, lists them, and lets you mark each as given out (your own note; the
 server does not check it). An unused code is stored readable so it can be shown; when it is used the code
 is wiped and only the dates stay (made, activated). Unused codes are deleted a week after they expire,
-used ones after half a year. `npm run invite` makes codes the same way.
+used ones after half a year. Unused codes are deleted when they expire. `npm run invite` makes codes the same way.
+
+## Automatic cleanup
+
+A daily job deletes: expired unused invite codes, rate-limit counters, letters past their week, and any
+mailbox whose app has not checked in for 6 months (`INACTIVE_DAYS`), with its letters. When the app finds its
+mailbox gone (HTTP 401), it says so and offers to set up a new one, keeping the letters it already showed.

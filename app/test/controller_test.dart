@@ -170,6 +170,29 @@ void main() {
     expect(storage.data.letters, isEmpty);
   });
 
+  test('a mailbox the server no longer has is reported, and starting over keeps the shown letters', () async {
+    final server = FakeServer(letters: 2);
+    final storage = MemoryStorage(StoredData(account: await vectorAccount()));
+    final c = AppController(storage, httpClient: server.client);
+    await c.init();
+    expect(c.letters.where((l) => l.opened), hasLength(1));
+    expect(c.mailboxRemoved, isFalse);
+
+    server.removed = true; // deleted by the server owner, or unused for 6 months
+    await c.refresh();
+    expect(c.mailboxRemoved, isTrue);
+    expect(c.error, isNull, reason: 'a clear notice, not an error line');
+    expect(c.account, isNotNull);
+
+    await c.startOver();
+    expect(c.account, isNull);
+    expect(c.mailboxRemoved, isFalse);
+    expect(c.letters, hasLength(1), reason: 'the one that was shown is kept; the waiting one is not');
+    expect(c.letters.single.id, lessThan(0));
+    expect(storage.data.account, isNull);
+    expect(storage.data.letters, hasLength(1));
+  });
+
   test('pausing the mailbox is sent to the server', () async {
     final server = FakeServer();
     final c = AppController(MemoryStorage(StoredData(account: await vectorAccount())), httpClient: server.client);

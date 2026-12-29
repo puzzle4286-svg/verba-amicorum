@@ -363,8 +363,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.info_outline),
               title: const Text('Verba Amicorum'),
               subtitle: const Text(
-                'Version $appVersion\nLetters are encrypted before they leave the sender. '
-                'The server deletes each one once this device has saved it.',
+                'Version $appVersion\nLetters are encrypted before they leave the sender.',
+              ),
+            ),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.shield_outlined),
+              title: Text('What the server keeps'),
+              subtitle: Text(
+                'Letters, encrypted, until the end of the week after they arrive, whether or not you opened '
+                'the app. Invite codes that nobody uses expire and are deleted. A mailbox whose app has not '
+                'been opened for 6 months is deleted with its letters. No names, emails, message text or IP '
+                'addresses are kept. Details are in the README.',
               ),
             ),
           ],

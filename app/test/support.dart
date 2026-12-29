@@ -27,6 +27,9 @@ class FakeServer {
   final DateTime Function() _clock;
   bool paused = false;
 
+  /// The server no longer knows this mailbox (every call is refused as unauthorized).
+  bool removed = false;
+
   /// What the app last set as the sending page's look.
   Map<String, dynamic>? style;
   int weekCount = 1;
@@ -76,7 +79,7 @@ class FakeServer {
     (int, Object) fail(int status, String code) => (status, {'error': code});
     final (status, body) = switch ((req.method, req.url.path)) {
       ('POST', '/api/mailboxes') => _register(req),
-      _ when auth != 'Bearer secret-token' => fail(401, 'unauthorized'),
+      _ when auth != 'Bearer secret-token' || removed => fail(401, 'unauthorized'),
       ('GET', '/api/me') => ok(_status),
       ('GET', '/api/me/letters') => ok({'letters': letters}),
       ('POST', '/api/me/opened') => _opened(req),

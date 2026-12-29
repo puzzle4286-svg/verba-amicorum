@@ -21,7 +21,6 @@ const inactiveAfter = Duration(days: 14);
 
 class _AdminPageState extends State<AdminPage> {
   final _token = TextEditingController();
-  final _user = TextEditingController(text: 'admin');
   List<AdminMailbox>? _boxes;
   List<AdminInvite> _invites = const [];
   final _count = TextEditingController(text: '1');
@@ -34,7 +33,6 @@ class _AdminPageState extends State<AdminPage> {
   @override
   void dispose() {
     _token.dispose();
-    _user.dispose();
     _count.dispose();
     _days.dispose();
     super.dispose();
@@ -47,10 +45,9 @@ class _AdminPageState extends State<AdminPage> {
   }
 
   Future<void> _load() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    if (_busy) return;
+    _busy = true; // not in setState: the button must not change while loading
+    setState(() => _error = null);
     try {
       final boxes = await widget.api.adminMailboxes(_token.text.trim());
       final invites = await widget.api.adminInvites(_token.text.trim());
@@ -73,7 +70,7 @@ class _AdminPageState extends State<AdminPage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _busy = false;
     }
   }
 
@@ -158,18 +155,10 @@ class _AdminPageState extends State<AdminPage> {
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 16),
-                // A login form, so a password manager (Bitwarden, the browser's) can fill the token.
                 AutofillGroup(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      TextField(
-                        key: const Key('admin-user'),
-                        controller: _user,
-                        autofillHints: const [AutofillHints.username],
-                        textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(labelText: 'Username'),
-                      ),
                       Row(
                         children: [
                           Expanded(
@@ -183,7 +172,7 @@ class _AdminPageState extends State<AdminPage> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          FilledButton(onPressed: _busy ? null : _submit, child: Text(boxes == null ? 'Show' : 'Refresh')),
+                          FilledButton(onPressed: _submit, child: Text(boxes == null ? 'Show' : 'Refresh')),
                         ],
                       ),
                     ],

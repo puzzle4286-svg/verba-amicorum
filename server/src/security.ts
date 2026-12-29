@@ -3,6 +3,9 @@ import { Env, HttpError, b64url, intVar, randomBytes, sha256Hex } from "./util";
 
 export const HOUR = 3_600_000;
 
+/** A mailbox nobody has opened the app for in this long is deleted. */
+export const INACTIVE_DAYS = 183;
+
 /**
  * Every POST must be JSON from our own origin. A browser on another site can't
  * send `application/json` cross-origin without a CORS preflight (which we never
@@ -80,9 +83,11 @@ export async function hit(
 export async function prune(env: Env, now: number) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM rate_limits WHERE expires_at < ?1").bind(now),
-    // Unused codes a week after they expire; used ones (just dates) after half a year.
-    env.DB.prepare("DELETE FROM invites WHERE used_at IS NULL AND expires_at < ?1").bind(now - 7 * 86_400_000),
+    // Unused codes are deleted once they expire; used ones (just dates) after half a year.
+    env.DB.prepare("DELETE FROM invites WHERE used_at IS NULL AND expires_at < ?1").bind(now),
     env.DB.prepare("DELETE FROM invites WHERE used_at < ?1").bind(now - 180 * 86_400_000),
+    // A mailbox whose app has not checked in for 6 months is deleted, letters with it.
+    env.DB.prepare("DELETE FROM mailboxes WHERE MAX(last_seen_at, created_at) < ?1").bind(now - INACTIVE_DAYS * 86_400_000),
   ]);
   // A letter is kept through the end of the week after the one it arrived in (7 to 14 days), so a device
   // that is opened once a week always catches every letter. Weeks are the owner's, so go by time zone.
