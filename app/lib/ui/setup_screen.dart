@@ -133,11 +133,13 @@ class _SetupScreenState extends State<SetupScreen> {
                     onPressed: c.busy ? null : _restore,
                     child: const Text('Restore from backup key'),
                   ),
-                  if (!_ownServer)
+                  if (!_ownServer) ...[
+                    const SizedBox(height: 12),
                     TextButton(
                       onPressed: () => setState(() => _ownServer = true),
                       child: const Text('Use a different server'),
                     ),
+                  ],
                 ],
               ),
             ),
