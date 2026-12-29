@@ -17,6 +17,8 @@ class ApiException implements Exception {
     'bad_invite_code' => 'That invite code is not right.',
     'unauthorized' => 'This device is no longer signed in to its mailbox.',
     'already_opened_today' => 'You already opened a letter today.',
+    'rate_limited' => 'Too many tries. Wait a while and try again.',
+    'registrations_closed' => 'This server is not accepting new mailboxes.',
     'nothing_waiting' => 'No letters are waiting.',
     _ => 'The server said: $code',
   };
@@ -27,6 +29,8 @@ class ApiException implements Exception {
 
 class MailboxStatus {
   const MailboxStatus({
+    required this.linkId,
+    required this.paused,
     required this.capacity,
     required this.weekCount,
     required this.pending,
@@ -35,6 +39,8 @@ class MailboxStatus {
   });
 
   factory MailboxStatus.fromJson(Map<String, dynamic> j) => MailboxStatus(
+    linkId: j['id'] as String,
+    paused: j['paused'] as bool? ?? false,
     capacity: j['capacity'] as int,
     weekCount: j['weekCount'] as int,
     pending: j['pending'] as int,
@@ -44,6 +50,11 @@ class MailboxStatus {
         : DateTime.parse(j['nextOpenAt'] as String).toLocal(),
   );
 
+  /// The id in the public link (changes when the owner makes a new link).
+  final String linkId;
+
+  /// Whether the owner stopped accepting letters.
+  final bool paused;
   final int capacity;
   final int weekCount;
   final int pending;
@@ -125,6 +136,15 @@ class ApiClient {
   Future<RemoteLetter> openNext() async {
     final body = await _send('POST', '/api/me/open', const {});
     return RemoteLetter.fromJson(body['letter'] as Map<String, dynamic>);
+  }
+
+  Future<MailboxStatus> setPaused(bool paused) async =>
+      MailboxStatus.fromJson(await _send('POST', '/api/me/pause', {'paused': paused}));
+
+  /// Makes a new public link id; the old link stops working. Returns the new id.
+  Future<String> rotateLink() async {
+    final body = await _send('POST', '/api/me/rotate-link', const {});
+    return body['id'] as String;
   }
 
   Future<List<RemoteLetter>> openedLetters() async {

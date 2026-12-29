@@ -1,11 +1,17 @@
+import { HOUR, checkPost, clientKey, hit, issueChallenge, prune, verifyPow } from "./security";
 import { DAY, clampOffset, dayStartUtc, nextWeekStartUtc, weekIndex } from "./time";
+import {
+  Env,
+  HttpError,
+  b64url,
+  intVar,
+  json,
+  randomBytes,
+  readJson,
+  sha256Hex,
+} from "./util";
 
-export interface Env {
-  DB: D1Database;
-  ASSETS: Fetcher;
-  WEEKLY_CAPACITY?: string;
-  INVITE_CODE?: string;
-}
+export type { Env };
 
 // ---- Wire format (see docs/PROTOCOL.md) ----------------------------------
 // Every letter is exactly this size, so the server learns nothing about length.
@@ -14,34 +20,7 @@ const B64_RE = /^[A-Za-z0-9_-]+$/;
 const LEN_PUBKEY = 43; // 32 bytes, base64url without padding
 const LEN_NONCE = 16; // 12 bytes
 const LEN_CT = Math.ceil(((PLAINTEXT_BYTES + 16) * 4) / 3); // 704
-const MAX_BODY = 4096;
 const ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-
-class HttpError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    public extra: Record<string, unknown> = {},
-  ) {
-    super(code);
-  }
-}
-
-const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { "content-type": "application/json", "cache-control": "no-store" },
-  });
-
-function randomBytes(n: number): Uint8Array {
-  return crypto.getRandomValues(new Uint8Array(n));
-}
-
-function b64url(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
 
 function newId(): string {
   let id = "";
@@ -49,40 +28,27 @@ function newId(): string {
   return id;
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function readJson(req: Request): Promise<Record<string, unknown>> {
-  const text = await req.text();
-  if (text.length > MAX_BODY) throw new HttpError(413, "too_large");
-  try {
-    const v = JSON.parse(text);
-    if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
-  } catch {
-    /* fall through */
-  }
-  throw new HttpError(400, "bad_json");
-}
-
-const capacityOf = (env: Env) => {
-  const n = Number(env.WEEKLY_CAPACITY);
-  return Number.isInteger(n) && n > 0 && n <= 1000 ? n : 7;
-};
-
 interface Mailbox {
-  id: string;
+  id: string; // internal, never public
+  link_id: string; // in the public link; the owner can replace it
   public_key: string;
   tz_offset: number;
   weekly_capacity: number;
+  paused: number;
 }
 
-// ---- Handlers ------------------------------------------------------------
+const MAILBOX_COLS = "id, link_id, public_key, tz_offset, weekly_capacity, paused";
 
-/** App install -> new mailbox. Returns the secret token once. */
-async function createMailbox(req: Request, env: Env, now: number) {
+// ---- Registration ----------------------------------------------------------
+
+/** App install -> new mailbox. Returns the public link id and the secret token (once). */
+async function createMailbox(req: Request, env: Env, now: number, ctx: ExecutionContext) {
   const body = await readJson(req);
+  // Count every attempt, including wrong invite codes.
+  if (!(await hit(env, "reg", await clientKey(env, req), DAY, 5, now))) {
+    throw new HttpError(429, "rate_limited");
+  }
+  if (Math.random() < 0.05) ctx.waitUntil(prune(env, now));
   if (env.INVITE_CODE) {
     const given = await sha256Hex(String(body.inviteCode ?? ""));
     if (given !== (await sha256Hex(env.INVITE_CODE))) throw new HttpError(403, "bad_invite_code");
@@ -92,20 +58,33 @@ async function createMailbox(req: Request, env: Env, now: number) {
     throw new HttpError(400, "bad_public_key");
   }
   const id = newId();
+  const linkId = newId();
   const token = b64url(randomBytes(32));
-  await env.DB.prepare(
-    "INSERT INTO mailboxes (id, public_key, token_hash, tz_offset, weekly_capacity, created_at) VALUES (?1,?2,?3,?4,?5,?6)",
+  const res = await env.DB.prepare(
+    `INSERT INTO mailboxes (id, link_id, public_key, token_hash, tz_offset, weekly_capacity, created_at)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+     WHERE (SELECT COUNT(*) FROM mailboxes) < ?8`,
   )
-    .bind(id, publicKey, await sha256Hex(token), clampOffset(body.tzOffset), capacityOf(env), now)
+    .bind(
+      id,
+      linkId,
+      publicKey,
+      await sha256Hex(token),
+      clampOffset(body.tzOffset),
+      intVar(env.WEEKLY_CAPACITY, 7, 1, 1000),
+      now,
+      intVar(env.MAX_MAILBOXES, 25),
+    )
     .run();
-  return json({ id, token }, 201);
+  if (!res.meta.changes) throw new HttpError(403, "registrations_closed");
+  return json({ id: linkId, token }, 201);
 }
 
-async function loadMailbox(env: Env, id: string): Promise<Mailbox> {
-  const row = await env.DB.prepare(
-    "SELECT id, public_key, tz_offset, weekly_capacity FROM mailboxes WHERE id = ?1",
-  )
-    .bind(id)
+// ---- Public: the sending website -------------------------------------------
+
+async function loadByLink(env: Env, linkId: string): Promise<Mailbox> {
+  const row = await env.DB.prepare(`SELECT ${MAILBOX_COLS} FROM mailboxes WHERE link_id = ?1`)
+    .bind(linkId)
     .first<Mailbox>();
   if (!row) throw new HttpError(404, "no_such_mailbox");
   return row;
@@ -118,49 +97,73 @@ async function weekCount(env: Env, mb: Mailbox, now: number): Promise<number> {
   return r?.n ?? 0;
 }
 
-/** Public: what the sending website needs. */
-async function publicInfo(env: Env, id: string, now: number) {
-  const mb = await loadMailbox(env, id);
+const resetsAt = (mb: Mailbox, now: number) => new Date(nextWeekStartUtc(now, mb.tz_offset)).toISOString();
+
+/** Throws unless the mailbox can take a letter right now. */
+async function requireOpen(env: Env, mb: Mailbox, now: number) {
+  if (mb.paused) throw new HttpError(423, "mailbox_paused");
+  if ((await weekCount(env, mb, now)) >= mb.weekly_capacity) {
+    throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
+  }
+}
+
+async function publicInfo(env: Env, linkId: string, now: number) {
+  const mb = await loadByLink(env, linkId);
   const full = (await weekCount(env, mb, now)) >= mb.weekly_capacity;
   return json({
     publicKey: mb.public_key,
+    paused: !!mb.paused,
     full,
-    resetsAt: full ? new Date(nextWeekStartUtc(now, mb.tz_offset)).toISOString() : null,
+    resetsAt: full ? resetsAt(mb, now) : null,
   });
 }
 
-/** Public: drop an encrypted letter in. Atomic against the weekly cap. */
-async function postLetter(req: Request, env: Env, id: string, now: number) {
-  const body = await readJson(req);
-  const { v, epk, n, ct } = body;
-  const ok = (s: unknown, len: number) =>
-    typeof s === "string" && s.length === len && B64_RE.test(s);
+async function getChallenge(req: Request, env: Env, linkId: string, now: number, ctx: ExecutionContext) {
+  const mb = await loadByLink(env, linkId);
+  await requireOpen(env, mb, now);
+  if (!(await hit(env, "chal", await clientKey(env, req), HOUR, 30, now))) {
+    throw new HttpError(429, "rate_limited");
+  }
+  if (Math.random() < 0.05) ctx.waitUntil(prune(env, now));
+  return json(await issueChallenge(env, mb.id, now));
+}
+
+/** Drop an encrypted letter in. Atomic against the weekly cap. */
+async function postLetter(req: Request, env: Env, linkId: string, now: number) {
+  const { v, epk, n, ct, pow } = await readJson(req);
+  const ok = (s: unknown, len: number) => typeof s === "string" && s.length === len && B64_RE.test(s);
   if (v !== 1 || !ok(epk, LEN_PUBKEY) || !ok(n, LEN_NONCE) || !ok(ct, LEN_CT)) {
     throw new HttpError(400, "bad_letter");
   }
-  const mb = await loadMailbox(env, id);
+  const mb = await loadByLink(env, linkId);
+  await requireOpen(env, mb, now);
+
+  // Per client: a couple of letters a day to this mailbox, a handful an hour overall.
+  const who = await clientKey(env, req);
+  const perMailbox = await hit(env, `l:${mb.id}`, who, DAY, intVar(env.PER_IP_DAILY, 2), now);
+  const overall = await hit(env, "l", who, HOUR, 10, now);
+  if (!perMailbox || !overall) throw new HttpError(429, "rate_limited");
+
+  await verifyPow(env, mb.id, pow, now);
+
   const res = await env.DB.prepare(
     `INSERT INTO letters (mailbox_id, week, epk, nonce, ct, received_at)
      SELECT ?1, ?2, ?3, ?4, ?5, ?6
      WHERE (SELECT COUNT(*) FROM letters WHERE mailbox_id = ?1 AND week = ?2) < ?7`,
   )
-    .bind(id, weekIndex(now, mb.tz_offset), epk, n, ct, now, mb.weekly_capacity)
+    .bind(mb.id, weekIndex(now, mb.tz_offset), epk, n, ct, now, mb.weekly_capacity)
     .run();
-  if (!res.meta.changes) {
-    throw new HttpError(409, "mailbox_full", {
-      resetsAt: new Date(nextWeekStartUtc(now, mb.tz_offset)).toISOString(),
-    });
-  }
+  if (!res.meta.changes) throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
   return json({ ok: true }, 201);
 }
 
-/** Owner auth: `Authorization: Bearer <token>`, plus `X-Tz-Offset` (minutes east of UTC). */
+// ---- Owner: the app --------------------------------------------------------
+
+/** `Authorization: Bearer <token>`, plus `X-Tz-Offset` (minutes east of UTC). */
 async function authenticate(req: Request, env: Env): Promise<Mailbox> {
   const m = /^Bearer ([A-Za-z0-9_-]{20,64})$/.exec(req.headers.get("authorization") ?? "");
   if (!m) throw new HttpError(401, "unauthorized");
-  const mb = await env.DB.prepare(
-    "SELECT id, public_key, tz_offset, weekly_capacity FROM mailboxes WHERE token_hash = ?1",
-  )
+  const mb = await env.DB.prepare(`SELECT ${MAILBOX_COLS} FROM mailboxes WHERE token_hash = ?1`)
     .bind(await sha256Hex(m[1]))
     .first<Mailbox>();
   if (!mb) throw new HttpError(401, "unauthorized");
@@ -200,7 +203,8 @@ async function status(env: Env, mb: Mailbox, now: number) {
     weekCount(env, mb, now),
   ]);
   return json({
-    id: mb.id,
+    id: mb.link_id,
+    paused: !!mb.paused,
     capacity: mb.weekly_capacity,
     weekCount: count,
     pending: pending?.n ?? 0,
@@ -240,32 +244,56 @@ async function listOpened(env: Env, mb: Mailbox) {
   return json({ letters: res.results.map(letterJson) });
 }
 
+/** Stop (or resume) accepting letters. */
+async function setPaused(req: Request, env: Env, mb: Mailbox, now: number) {
+  const { paused } = await readJson(req);
+  if (typeof paused !== "boolean") throw new HttpError(400, "bad_request");
+  await env.DB.prepare("UPDATE mailboxes SET paused = ?1 WHERE id = ?2").bind(paused ? 1 : 0, mb.id).run();
+  return status(env, { ...mb, paused: paused ? 1 : 0 }, now);
+}
+
+/** New public link; the old one stops working at once. Letters are kept. */
+async function rotateLink(env: Env, mb: Mailbox) {
+  const linkId = newId();
+  await env.DB.prepare("UPDATE mailboxes SET link_id = ?1 WHERE id = ?2").bind(linkId, mb.id).run();
+  return json({ id: linkId });
+}
+
 // ---- Router --------------------------------------------------------------
 
-async function route(req: Request, env: Env): Promise<Response> {
+async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const now = Date.now();
   const { pathname } = new URL(req.url);
   const method = req.method;
+  if (method === "POST") checkPost(req);
   let m: RegExpExecArray | null;
 
-  if (pathname === "/api/mailboxes" && method === "POST") return createMailbox(req, env, now);
+  if (pathname === "/api/mailboxes" && method === "POST") return createMailbox(req, env, now, ctx);
   if ((m = /^\/api\/m\/([a-z0-9]{6,32})$/.exec(pathname)) && method === "GET") return publicInfo(env, m[1], now);
+  if ((m = /^\/api\/m\/([a-z0-9]{6,32})\/challenge$/.exec(pathname)) && method === "GET") {
+    return getChallenge(req, env, m[1], now, ctx);
+  }
   if ((m = /^\/api\/m\/([a-z0-9]{6,32})\/letters$/.exec(pathname)) && method === "POST") {
     return postLetter(req, env, m[1], now);
   }
   if (pathname === "/api/me" && method === "GET") return status(env, await authenticate(req, env), now);
   if (pathname === "/api/me/open" && method === "POST") return openNext(env, await authenticate(req, env), now);
   if (pathname === "/api/me/letters" && method === "GET") return listOpened(env, await authenticate(req, env));
+  if (pathname === "/api/me/pause" && method === "POST") return setPaused(req, env, await authenticate(req, env), now);
+  if (pathname === "/api/me/rotate-link" && method === "POST") return rotateLink(env, await authenticate(req, env));
   throw new HttpError(404, "not_found");
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     if (!new URL(req.url).pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     try {
-      return await route(req, env);
+      return await route(req, env, ctx);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.code, ...e.extra }, e.status);
+      if (e instanceof HttpError) {
+        const headers: Record<string, string> = e.status === 429 ? { "retry-after": "3600" } : {};
+        return json({ error: e.code, ...e.extra }, e.status, headers);
+      }
       console.error(e);
       return json({ error: "server_error" }, 500);
     }

@@ -45,6 +45,23 @@ class TodayScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   _Hero(controller: c),
                   const SizedBox(height: 24),
+                  if (status != null && status.paused) ...[
+                    Row(
+                      children: [
+                        Icon(Icons.pause_circle_outline, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Mailbox paused. Nobody can send you letters.',
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (status != null) _WeekMeter(capacity: status.capacity, count: status.weekCount),
                   const SizedBox(height: 24),
                   _LinkCard(link: c.account!.link),

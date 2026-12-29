@@ -135,6 +135,11 @@ class AppController extends ChangeNotifier {
     if (account == null) return;
     final api = _api;
     status = await api.status();
+    if (status!.linkId != account!.id) {
+      // The link was replaced from another device.
+      account = account!.withLinkId(status!.linkId);
+      await _storage.save(StoredData(account: account, settings: settings));
+    }
     final remote = await api.openedLetters();
     letters = [for (final r in remote) await _decrypt(r)];
   }
@@ -159,6 +164,19 @@ class AppController extends ChangeNotifier {
       error = e.message;
     }
     await _load();
+  });
+
+  /// Stops (or resumes) accepting letters.
+  Future<void> setPaused(bool paused) => _guard(() async {
+    status = await _api.setPaused(paused);
+  });
+
+  /// Replaces the public link. The old one stops working at once.
+  Future<void> rotateLink() => _guard(() async {
+    final id = await _api.rotateLink();
+    account = account!.withLinkId(id);
+    await _storage.save(StoredData(account: account, settings: settings));
+    status = await _api.status();
   });
 
   Future<void> updateSettings(AppSettings s) async {

@@ -22,7 +22,11 @@
 	],
 	"vars": {
 		// Letters a mailbox accepts per calendar week (Mon-Sun, owner's time zone).
-		"WEEKLY_CAPACITY": "7"
+		"WEEKLY_CAPACITY": "7",
+		// Abuse controls (see docs/PROTOCOL.md).
+		"POW_BITS": "16", // work the sending page does per letter
+		"PER_IP_DAILY": "2", // letters one client may send to one mailbox per day
+		"MAX_MAILBOXES": "25" // most mailboxes this deployment will create
 	}
 	// Optional secret: `wrangler secret put INVITE_CODE`. When set, the app
 	// must send this code to create a mailbox (keeps strangers off your account).

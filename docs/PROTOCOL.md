@@ -28,10 +28,13 @@ All JSON. Owner calls send `Authorization: Bearer <token>` and `X-Tz-Offset: <mi
 
 | Call | Who | Result |
 |---|---|---|
-| `POST /api/mailboxes {publicKey, tzOffset, inviteCode?}` | app | `201 {id, token}`. The token is shown once; the server keeps only its SHA-256. |
-| `GET /api/m/:id` | website | `{publicKey, full, resetsAt}` |
-| `POST /api/m/:id/letters {v, epk, n, ct}` | website | `201`, or `409 mailbox_full {resetsAt}`, `400 bad_letter`, `404` |
-| `GET /api/me` | app | `{id, capacity, weekCount, pending, openedToday, nextOpenAt}` |
+| `POST /api/mailboxes {publicKey, tzOffset, inviteCode?}` | app | `201 {id, token}` (`id` is the public link id). The token is shown once; the server keeps only its SHA-256. `403 registrations_closed`, `403 bad_invite_code`, `429`. |
+| `GET /api/m/:id` | website | `{publicKey, paused, full, resetsAt}` |
+| `GET /api/m/:id/challenge` | website | `{id, salt, bits}`: a single-use proof-of-work challenge (see below). `409`, `423`, `429`. |
+| `POST /api/m/:id/letters {v, epk, n, ct, pow: {id, counter}}` | website | `201`, or `409 mailbox_full {resetsAt}`, `423 mailbox_paused`, `429 rate_limited`, `403 bad_pow`, `400 bad_letter`, `404` |
+| `GET /api/me` | app | `{id, paused, capacity, weekCount, pending, openedToday, nextOpenAt}` |
+| `POST /api/me/pause {paused}` | app | status. While paused, senders get `423`. |
+| `POST /api/me/rotate-link` | app | `{id}`: a new public link id. The old link stops working at once; letters are kept. |
 | `POST /api/me/open` | app | `{letter}` (oldest unopened), or `429 already_opened_today`, `404 nothing_waiting` |
 | `GET /api/me/letters` | app | `{letters: [...]}` opened letters, newest first |
 
@@ -49,3 +52,19 @@ All JSON. Owner calls send `Authorization: Bearer <token>` and `X-Tz-Offset: <mi
 
 Cannot: message text, sender names, the private key.
 Can: when letters arrive and are opened, how many, sender IPs (Cloudflare), the public key.
+
+## Abuse controls
+
+The sending page is public, so it is the thing to defend.
+
+| Control | Detail |
+|---|---|
+| Weekly cap | 7 letters per mailbox per week, checked atomically. Bounds the damage of any attack. |
+| Per-client limits | A client (hashed IP; IPv6 grouped by /64) may send 2 letters a day to one mailbox (`PER_IP_DAILY`) and 10 an hour overall, ask for 30 challenges an hour, and register 5 mailboxes a day. Raw IPs are never stored: only a hash with a random per-deployment salt, which expires. |
+| Proof of work | Each letter needs a fresh single-use challenge: find `counter` with `SHA-256("<salt>:<counter>")` starting with `bits` zero bits (`POW_BITS`, default 16, about 65,000 hashes, a second or two in a browser). Challenges expire after 10 minutes and are bound to one mailbox. |
+| Same-origin JSON only | Every POST must be `application/json` and, if it has an `Origin`, from the site itself. Other sites can't make a visitor's browser post letters. |
+| Registration | At most `MAX_MAILBOXES` (default 25) mailboxes per deployment, optional `INVITE_CODE`, 5 per client per day. |
+| Owner controls | Pause the mailbox, or replace the link if it leaks. |
+| Headers | Site: strict CSP (`script-src 'self'`, no inline script, no framing), `nosniff`, `no-referrer` (the link is the credential), HSTS. API: `no-store` and the same basics. |
+
+What this does **not** stop: someone with your link and many different IP addresses can still use up a week's slots, slowly. Pause or replace the link if that happens. Cloudflare's network-level DDoS protection covers volumetric floods.

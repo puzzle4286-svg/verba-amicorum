@@ -70,6 +70,37 @@ void main() {
     expect(storage.data.account, isNull);
   });
 
+  test('pausing the mailbox is sent to the server', () async {
+    final server = FakeServer();
+    final c = AppController(MemoryStorage(StoredData(account: await vectorAccount())), httpClient: server.client);
+    await c.init();
+    expect(c.status!.paused, isFalse);
+    await c.setPaused(true);
+    expect(server.paused, isTrue);
+    expect(c.status!.paused, isTrue);
+    await c.setPaused(false);
+    expect(c.status!.paused, isFalse);
+  });
+
+  test('a new link replaces the old one and is stored', () async {
+    final server = FakeServer();
+    final storage = MemoryStorage(StoredData(account: await vectorAccount()));
+    final c = AppController(storage, httpClient: server.client);
+    await c.init();
+    await c.rotateLink();
+    expect(c.account!.link, 'https://postbox.test/m/newlinkid123');
+    expect(storage.data.account!.id, 'newlinkid123');
+  });
+
+  test('picks up a link changed on another device', () async {
+    final server = FakeServer()..linkId = 'changedelsewhere';
+    final storage = MemoryStorage(StoredData(account: await vectorAccount()));
+    final c = AppController(storage, httpClient: server.client);
+    await c.init();
+    expect(c.account!.id, 'changedelsewhere');
+    expect(storage.data.account!.id, 'changedelsewhere');
+  });
+
   test('normalizeServerUrl', () {
     expect(normalizeServerUrl('postbox.example.workers.dev/'), 'https://postbox.example.workers.dev');
     expect(normalizeServerUrl('http://localhost:8787'), 'http://localhost:8787');

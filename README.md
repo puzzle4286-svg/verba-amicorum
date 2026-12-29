@@ -41,15 +41,15 @@ npm run deploy
 
 It prints your URL, e.g. `https://postbox.<you>.workers.dev`.
 
-**Optional, recommended if you share the app:** require an invite code to create mailboxes, so
-strangers can't register on your account. Letters only fit through links, but registration is open
-otherwise.
+**Optional:** require an invite code to create mailboxes. Without it, anyone who finds your server
+address can create a mailbox until `MAX_MAILBOXES` (25) is reached, at most 5 a day per address.
 
 ```bash
 npx wrangler secret put INVITE_CODE
 ```
 
-Weekly capacity is `WEEKLY_CAPACITY` in `wrangler.jsonc` (default 7).
+Limits are variables in `wrangler.jsonc`: `WEEKLY_CAPACITY` (7), `PER_IP_DAILY` (2), `POW_BITS` (16),
+`MAX_MAILBOXES` (25).
 
 ## 2. Run the app
 
@@ -97,8 +97,10 @@ deploy; it needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository s
   don't trust.
 - **Metadata is visible to the server:** when letters arrive and open, counts, sender IPs.
   Letter length is hidden (all letters are padded to the same size).
-- **Anyone with your link can use up the week's 7 slots.** No CAPTCHA or per-sender limit yet.
-  If a link leaks, make a new mailbox.
+- **Anyone with your link and many IP addresses can still use up the week's 7 slots**, slowly. The
+  sending page is protected by per-client limits, a proof-of-work challenge and a strict CSP
+  (`docs/PROTOCOL.md`), but there is no CAPTCHA. If a link leaks, pause the mailbox or make a new
+  link in Settings.
 - **The private key lives in a file** in the app's data folder (mode 600), not the OS keychain.
 - The sending website needs a browser with WebCrypto X25519 (Chrome 133+, Firefox 130+, Safari 17+).
 - No push notifications; the app checks on start, on focus, and every 5 minutes.

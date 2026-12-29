@@ -16,3 +16,10 @@ Deviations from the house UI guide and other choices worth remembering.
 - **D1, not KV.** The weekly cap and daily limit need atomic counting; KV is eventually consistent.
 - **Invite code.** Optional `INVITE_CODE` secret so only people you hand the code to can create a
   mailbox on your Cloudflare account.
+- **Proof of work instead of a CAPTCHA.** Turnstile needs the owner to create keys in the Cloudflare
+  dashboard and hands visitor data to a third party. A hash puzzle plus per-client limits needs no
+  setup. It slows scripts; it does not stop a determined attacker with many addresses.
+- **Rate limits live in D1.** Free-tier friendly (a few writes per letter), no extra Cloudflare
+  features needed. IPs are stored only as salted hashes, and expire.
+- **Separate public link id.** The internal mailbox id never appears in a URL, so the link can be
+  replaced without touching letters.

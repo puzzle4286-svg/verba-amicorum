@@ -19,6 +19,8 @@ Future<Account> vectorAccount() async => Account(
 /// A tiny in-memory stand-in for the Worker.
 class FakeServer {
   int pending = 1;
+  bool paused = false;
+  String linkId = 'abcdefghjk';
   bool openedToday = false;
   int weekCount = 1;
   int capacity = 7;
@@ -33,13 +35,25 @@ class FakeServer {
       ('POST', '/api/mailboxes') => ok({'id': 'abcdefghjk', 'token': 'secret-token'}, 201),
       _ when auth != 'Bearer secret-token' => {'s': 401, 'b': {'error': 'unauthorized'}},
       ('GET', '/api/me') => ok({
-        'id': 'abcdefghjk',
+        'id': linkId,
+        'paused': paused,
         'capacity': capacity,
         'weekCount': weekCount,
         'pending': pending,
         'openedToday': openedToday,
         'nextOpenAt': openedToday ? '2099-01-01T00:00:00.000Z' : null,
       }),
+      ('POST', '/api/me/pause') => () {
+        paused = (jsonDecode(req.body) as Map)['paused'] as bool;
+        return ok({
+          'id': linkId, 'paused': paused, 'capacity': capacity, 'weekCount': weekCount,
+          'pending': pending, 'openedToday': openedToday, 'nextOpenAt': null,
+        });
+      }(),
+      ('POST', '/api/me/rotate-link') => () {
+        linkId = 'newlinkid123';
+        return ok({'id': linkId});
+      }(),
       ('GET', '/api/me/letters') => ok({'letters': opened.reversed.toList()}),
       ('POST', '/api/me/open') => _open(),
       _ => {'s': 404, 'b': {'error': 'not_found'}},

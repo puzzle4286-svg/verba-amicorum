@@ -20,6 +20,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   AppController get c => widget.controller;
 
+  Future<void> _newLink() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Make a new link?'),
+        content: const Text(
+          'The current link stops working right away, so anyone who has it can no '
+          'longer write to you. Letters you already received are kept. Use this if '
+          'your link ends up somewhere it should not be.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Make new link')),
+        ],
+      ),
+    );
+    if (yes == true) await c.rotateLink();
+  }
+
   Future<void> _forget() async {
     final yes = await showDialog<bool>(
       context: context,
@@ -145,6 +165,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 tooltip: 'Copy link',
                 icon: const Icon(Icons.copy),
                 onPressed: () => copyText(context, a.link, 'Link copied'),
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Pause mailbox'),
+              subtitle: const Text('Nobody can send you letters until you turn this off.'),
+              value: c.status?.paused ?? false,
+              onChanged: c.busy || c.status == null ? null : c.setPaused,
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('New link'),
+              subtitle: const Text('Replace your link if it got out. The old one stops working.'),
+              trailing: IconButton(
+                tooltip: 'Make a new link',
+                icon: const Icon(Icons.link),
+                onPressed: c.busy ? null : _newLink,
               ),
             ),
             ListTile(

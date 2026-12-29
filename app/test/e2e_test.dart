@@ -17,13 +17,19 @@ void main() {
     expect(c.error, isNull);
     final id = c.account!.id;
 
-    Future<int> send(String text, String name) async {
-      final r = await Process.run('node', ['../tools/send-letter.mjs', server, id, text, name]);
+    // Each sender gets their own (fake, local-only) address so the per-client limit doesn't interfere.
+    var n = 0;
+    Future<int> send(String text, String name, [String? ip]) async {
+      final r = await Process.run('node', [
+        '../tools/send-letter.mjs', server, id, text, name, ip ?? '203.0.113.${++n}',
+      ]);
       return r.exitCode;
     }
 
-    expect(await send('First letter ✉️', 'Ann'), 0);
-    expect(await send('Second letter', ''), 0);
+    expect(await send('First letter ✉️', 'Ann', '192.0.2.1'), 0);
+    expect(await send('Second letter', '', '192.0.2.1'), 0);
+    // The same client may not keep going: two a day per mailbox.
+    expect(await send('Third from same client', '', '192.0.2.1'), isNot(0));
     await c.refresh();
     expect(c.status!.pending, 2);
     expect(c.status!.weekCount, 2);

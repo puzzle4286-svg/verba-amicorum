@@ -7,7 +7,10 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations, INVITE_CODE: "" } },
+        miniflare: {
+          // Easy proof of work so tests are fast; everything else uses the real defaults.
+          bindings: { TEST_MIGRATIONS: migrations, INVITE_CODE: "", POW_BITS: "4" },
+        },
       }),
     ],
     test: { setupFiles: ["./test/apply-migrations.ts"] },

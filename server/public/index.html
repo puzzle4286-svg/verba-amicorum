@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex">
   <meta name="color-scheme" content="dark light">
   <title>Postbox</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -32,12 +33,18 @@
         <small class="count"><span id="nameCount">0</span> / 15</small>
       </label>
       <button id="send" type="submit">Send letter</button>
+      <p id="working" class="muted" hidden aria-live="polite">Locking and sending your letter…</p>
       <p id="error" class="error" role="alert" hidden></p>
     </form>
 
     <section id="full" hidden>
       <h2>This mailbox is full</h2>
       <p>No more letters fit this week. Try again <span id="resets">next week</span>.</p>
+    </section>
+
+    <section id="paused" hidden>
+      <h2>Not taking letters right now</h2>
+      <p class="muted">The owner has paused this mailbox. Try again later.</p>
     </section>
 
     <section id="sent" hidden>

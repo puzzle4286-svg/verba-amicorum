@@ -1,15 +1,35 @@
 import { SELF } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { encryptLetter } from "../public/crypto.js";
+import { solve } from "../public/pow.js";
 import { b64urlDecode, b64urlEncode } from "../public/crypto.js";
 
-export const api = (path: string, init: RequestInit & { token?: string; tz?: number } = {}) => {
+let ipCounter = 0;
+/** A fresh client address, so tests don't trip the per-client limits by accident. */
+export const freshIp = () => `198.51.100.${(++ipCounter % 250) + 1}`;
+
+export const api = (
+  path: string,
+  init: RequestInit & { token?: string; tz?: number; ip?: string } = {},
+) => {
   const headers = new Headers(init.headers);
   if (init.token) headers.set("authorization", `Bearer ${init.token}`);
   if (init.tz !== undefined) headers.set("x-tz-offset", String(init.tz));
+  headers.set("cf-connecting-ip", init.ip ?? freshIp());
   return SELF.fetch(`https://postbox.test${path}`, { ...init, headers });
 };
 
-export const post = (path: string, body: unknown, extra: { token?: string; tz?: number } = {}) =>
-  api(path, { method: "POST", body: JSON.stringify(body), ...extra });
+export const post = (
+  path: string,
+  body: unknown,
+  extra: { token?: string; tz?: number; ip?: string; headers?: Record<string, string> } = {},
+) =>
+  api(path, {
+    method: "POST",
+    body: JSON.stringify(body),
+    ...extra,
+    headers: { "content-type": "application/json", ...extra.headers },
+  });
 
 /** A recipient keypair, like the app would hold. */
 export async function newRecipient() {
@@ -25,6 +45,21 @@ export async function registerMailbox(tz = 0, publicKey?: string) {
   return { ...body, publicKey: pk };
 }
 
+/** Does what the website does: challenge, work, encrypt, post. Returns the response. */
+export async function sendLetter(
+  mb: { id: string; publicKey: string },
+  text = "hello",
+  name = "Sam",
+  ip: string = freshIp(),
+) {
+  const ch = await api(`/api/m/${mb.id}/challenge`, { ip });
+  if (!ch.ok) return ch;
+  const c = (await ch.json()) as { id: string; salt: string; bits: number };
+  const pow = { id: c.id, counter: await solve(c.salt, c.bits) };
+  const body = { ...(await encryptLetter(mb.publicKey, text, name)), pow };
+  return post(`/api/m/${mb.id}/letters`, body, { ip });
+}
+
 /** Independent decrypt implementation (mirrors what the Flutter app does). */
 export async function decryptLetter(
   recipient: { privateKey: CryptoKey; publicKey: string },
@@ -33,7 +68,7 @@ export async function decryptLetter(
   const epk = b64urlDecode(l.epk);
   const rpk = b64urlDecode(recipient.publicKey);
   const epkKey = await crypto.subtle.importKey("raw", epk, { name: "X25519" }, false, []);
-  const shared = await crypto.subtle.deriveBits(({ name: "X25519", public: epkKey } as any), recipient.privateKey, 256);
+  const shared = await crypto.subtle.deriveBits({ name: "X25519", public: epkKey } as any, recipient.privateKey, 256);
   const hkdf = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey(
     { name: "HKDF", hash: "SHA-256", salt: new Uint8Array([...epk, ...rpk]), info: new TextEncoder().encode("postbox-v1") },
@@ -44,4 +79,12 @@ export async function decryptLetter(
   );
   const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64urlDecode(l.n) }, key, b64urlDecode(l.ct));
   return JSON.parse(new TextDecoder().decode(plain)) as { m: string; n: string };
+}
+
+/** Empty every table so each test starts from nothing (storage is shared between tests). */
+export async function resetDb() {
+  const db = (env as any).DB as D1Database;
+  await db.batch(
+    ["letters", "mailboxes", "rate_limits", "challenges"].map((t) => db.prepare(`DELETE FROM ${t}`)),
+  );
 }

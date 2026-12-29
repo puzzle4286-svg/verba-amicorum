@@ -31,6 +31,9 @@ class Account {
   final String token;
   final KeyMaterial keys;
 
+  Account withLinkId(String newId) =>
+      Account(serverUrl: serverUrl, id: newId, token: token, keys: keys);
+
   /// The link people open to write to you.
   String get link => '$serverUrl/m/$id';
 

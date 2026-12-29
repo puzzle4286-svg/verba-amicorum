@@ -21,3 +21,16 @@ describe("time", () => {
     expect(new Date(dayStartUtc(t("2026-12-29T10:00:00Z"), 120)).toISOString()).toBe("2026-12-28T22:00:00.000Z");
   });
 });
+
+import { normalizeIp } from "../src/security";
+
+describe("normalizeIp", () => {
+  it("keeps IPv4 and groups IPv6 by /64", () => {
+    expect(normalizeIp("203.0.113.7")).toBe("203.0.113.7");
+    expect(normalizeIp("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1:2");
+    expect(normalizeIp("2001:0DB8:0001:0002::9")).toBe("2001:db8:1:2");
+    expect(normalizeIp("2001:db8::1")).toBe("2001:db8:0:0");
+    expect(normalizeIp("::1")).toBe("0:0:0:0");
+    expect(normalizeIp("::ffff:203.0.113.7")).toBe("::ffff:203.0.113.7");
+  });
+});
