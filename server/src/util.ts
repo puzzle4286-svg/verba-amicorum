@@ -7,6 +7,8 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;
   /** Turnstile secret key (`wrangler secret put TURNSTILE_SECRET`). Letters are refused without it. */
   TURNSTILE_SECRET?: string;
+  /** Secret for the server owner's overview (`wrangler secret put ADMIN_TOKEN`). Without it there is none. */
+  ADMIN_TOKEN?: string;
 }
 
 export class HttpError extends Error {

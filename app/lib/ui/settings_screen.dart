@@ -102,7 +102,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
-    if (yes == true) await c.forgetDevice();
+    if (yes == true) {
+      // Back to the first screen; the Settings page would otherwise stay open, empty, on top of it.
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      await c.forgetDevice();
+    }
   }
 
   @override

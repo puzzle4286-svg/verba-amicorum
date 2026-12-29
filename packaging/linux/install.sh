@@ -83,9 +83,10 @@ cat > "$MENU" <<DESK
 [Desktop Entry]
 Type=Application
 Name=Verba Amicorum
-Comment=Words of friends
+Comment=Words from friends
 Exec=$DEST/verba-amicorum
 Path=$DEST
+StartupWMClass=dev.verba.amicorum
 Icon=mail-unread
 Terminal=false
 Categories=Network;

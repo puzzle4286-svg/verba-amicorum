@@ -29,7 +29,7 @@ class TodayScreen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          dayLabel(DateTime.now()) + (isDevProfile ? '  ·  DEV' : ''),
+                          'Verba Amicorum${isDevProfile ? '  ·  DEV' : ''}',
                           style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w600,

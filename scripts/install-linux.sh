@@ -33,6 +33,7 @@ Name=$NAME
 Comment=Your private mailbox
 Exec=$DEST/verba-amicorum
 Path=$DEST
+StartupWMClass=dev.verba.amicorum
 Icon=$ICON
 Terminal=false
 Categories=Network;

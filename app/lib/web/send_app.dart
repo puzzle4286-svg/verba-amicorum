@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/crypto.dart';
 import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
+import 'admin_page.dart';
 import 'site_api.dart';
 import 'turnstile.dart';
 
@@ -42,7 +43,9 @@ class _SendAppState extends State<SendApp> {
       initialRoute: widget.path,
       onGenerateRoute: (settings) => PageRouteBuilder<void>(
         settings: settings,
-        pageBuilder: (_, _, _) => id == null
+        pageBuilder: (_, _, _) => widget.path == '/admin'
+            ? AdminPage(api: widget.api)
+            : id == null
             ? _Frame(look: _look, child: _Landing(look: _look, navigate: widget.navigate))
             : _MailboxPage(
                 id: id,
@@ -89,7 +92,7 @@ class _Frame extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Words of friends.',
+                    'Words from friends.',
                     textAlign: TextAlign.center,
                     style: text.titleMedium?.copyWith(color: scheme.onSurfaceVariant, fontFamily: look.font.family),
                   ),

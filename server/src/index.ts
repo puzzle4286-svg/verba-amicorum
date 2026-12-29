@@ -1,3 +1,4 @@
+import { deleteMailbox, listMailboxes } from "./admin";
 import { parseStyle, readStyle } from "./style";
 import { HOUR, checkPost, clientKey, hit, prune, verifyTurnstile } from "./security";
 import { DAY, clampOffset, localDay, nextWeekStartUtc, weekIndex } from "./time";
@@ -41,11 +42,12 @@ interface Mailbox {
   week_idx: number;
   week_count: number;
   last_reveal_day: number;
+  last_seen_at: number;
   style: string;
 }
 
 const MAILBOX_COLS =
-  "id, link_id, public_key, tz_offset, weekly_capacity, paused, week_idx, week_count, last_reveal_day, style";
+  "id, link_id, public_key, tz_offset, weekly_capacity, paused, week_idx, week_count, last_reveal_day, last_seen_at, style";
 
 /** Letters received in the current week. The counter lives on the mailbox row. */
 const weekCount = (mb: Mailbox, now: number) =>
@@ -193,6 +195,11 @@ async function authenticate(req: Request, env: Env): Promise<Mailbox> {
     .bind(await sha256Hex(m[1]))
     .first<Mailbox>();
   if (!mb) throw new HttpError(401, "unauthorized");
+  const seen = Date.now();
+  if (seen - mb.last_seen_at > 10 * 60_000) {
+    await env.DB.prepare("UPDATE mailboxes SET last_seen_at = ?1 WHERE id = ?2").bind(seen, mb.id).run();
+    mb.last_seen_at = seen;
+  }
   const hdr = req.headers.get("x-tz-offset");
   if (hdr !== null) {
     const off = clampOffset(hdr);
@@ -289,7 +296,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   const now = Date.now();
   const { pathname } = new URL(req.url);
   const method = req.method;
-  if (method === "POST") checkPost(req);
+  if (method === "POST" || method === "DELETE") checkPost(req);
   let m: RegExpExecArray | null;
 
   if (pathname === "/api/mailboxes" && method === "POST") return createMailbox(req, env, now);
@@ -304,6 +311,10 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (pathname === "/api/me/style" && method === "POST") return setStyle(req, env, await authenticate(req, env));
   if (pathname === "/api/me/rotate-link" && method === "POST") return rotateLink(env, await authenticate(req, env));
   if (pathname === "/api/me/reset" && method === "POST") return resetMailbox(env, await authenticate(req, env));
+  if (pathname === "/api/admin/mailboxes" && method === "GET") return listMailboxes(req, env, now);
+  if ((m = /^\/api\/admin\/mailboxes\/([A-Za-z0-9_-]{1,64})$/.exec(pathname)) && method === "DELETE") {
+    return deleteMailbox(req, env, m[1], now);
+  }
   throw new HttpError(404, "not_found");
 }
 

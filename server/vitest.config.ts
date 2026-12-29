@@ -22,7 +22,7 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations, TURNSTILE_SECRET: "test-secret", TURNSTILE_SITE_KEY: "test-site-key" },
+          bindings: { TEST_MIGRATIONS: migrations, TURNSTILE_SECRET: "test-secret", ADMIN_TOKEN: "test-admin-token", TURNSTILE_SITE_KEY: "test-site-key" },
           outboundService: fakeTurnstile,
         },
       }),

@@ -367,6 +367,65 @@ describe("owner controls", () => {
   });
 });
 
+describe("the server owner's overview", () => {
+  const admin = (path: string, init: RequestInit & { ip?: string } = {}, token = "test-admin-token") =>
+    api(`/api/admin${path}`, { ...init, headers: { "content-type": "application/json", authorization: `Bearer ${token}` } });
+
+  it("lists mailboxes with last seen and encrypted letters, and shows no text", async () => {
+    const a = await registerMailbox();
+    const b = await registerMailbox();
+    await sendLetter(a, "a secret message", "Sam");
+    expect(((await (await admin("/mailboxes")).json()) as any).mailboxes.find((m: any) => m.lastSeenAt)).toBeUndefined();
+
+    await api("/api/me", { token: a.token }); // the app checks in
+    const res = await admin("/mailboxes");
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).not.toContain("a secret message");
+    expect(body).not.toContain(a.token);
+    const boxes = (JSON.parse(body) as any).mailboxes;
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0].lastSeenAt).toBe(START); // most recently seen first
+    expect(boxes[0].letters).toHaveLength(1);
+    expect(boxes[0].letters[0].encrypted).toMatch(/characters\)$/);
+    expect(boxes[1].lastSeenAt).toBeNull(); // never checked in
+    void b;
+  });
+
+  it("deletes a mailbox with its letters", async () => {
+    const a = await registerMailbox();
+    await sendLetter(a);
+    const [box] = ((await (await admin("/mailboxes")).json()) as any).mailboxes;
+    expect((await admin(`/mailboxes/${box.id}`, { method: "DELETE" })).status).toBe(200);
+    expect(await count("mailboxes")).toBe(0);
+    expect(await count("letters")).toBe(0);
+    expect((await api("/api/me", { token: a.token })).status).toBe(401);
+    expect((await admin(`/mailboxes/${box.id}`, { method: "DELETE" })).status).toBe(404);
+  });
+
+  it("needs the admin token, and refuses guessing", async () => {
+    expect((await admin("/mailboxes", {}, "wrong")).status).toBe(401);
+    expect((await api("/api/admin/mailboxes")).status).toBe(401);
+    const a = await registerMailbox();
+    expect((await admin("/mailboxes", {}, a.token)).status).toBe(401); // an owner's token is not an admin token
+    const ip = "198.51.100.77";
+    for (let i = 0; i < 12; i++) await admin("/mailboxes", { ip }, "guess");
+    expect((await admin("/mailboxes", { ip }, "test-admin-token")).status).toBe(429);
+  });
+
+  it("checks in at most every ten minutes", async () => {
+    const a = await registerMailbox();
+    await api("/api/me", { token: a.token });
+    vi.setSystemTime(START + 5 * 60_000);
+    await api("/api/me", { token: a.token });
+    const seen = async () => (await db().prepare("SELECT last_seen_at AS t FROM mailboxes").first<{ t: number }>())!.t;
+    expect(await seen()).toBe(START);
+    vi.setSystemTime(START + 11 * 60_000);
+    await api("/api/me", { token: a.token });
+    expect(await seen()).toBe(START + 11 * 60_000);
+  });
+});
+
 describe("days left in the week", () => {
   it("takes no more letters than there are days left, counting today", async () => {
     vi.setSystemTime(START + 2 * DAY); // Wednesday: Wed, Thu, Fri, Sat, Sun

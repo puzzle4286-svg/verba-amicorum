@@ -62,7 +62,7 @@ void main() {
     final went = <String>[];
     await _open(t, _Site(keys), path: '/', navigate: went.add);
     expect(find.text('Verba Amicorum'), findsOneWidget);
-    expect(find.text('Words of friends.'), findsOneWidget);
+    expect(find.text('Words from friends.'), findsOneWidget);
     expect(find.textContaining('Pauca'), findsNothing);
 
     await t.enterText(find.byKey(const Key('code')), 'abc');
@@ -146,5 +146,72 @@ void main() {
     expect(find.text('Code not found'), findsOneWidget);
     await t.tap(find.text('Enter another code'));
     expect(went, ['/']);
+  });
+
+  testWidgets('/admin lists mailboxes, marks the inactive ones, and deletes after a confirmation', (t) async {
+    final now = DateTime.now();
+    final deleted = <String>[];
+    final client = MockClient((req) async {
+      http.Response json(Object body, [int status = 200]) =>
+          http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+      if (req.headers['authorization'] != 'Bearer right') return json({'error': 'unauthorized'}, 401);
+      if (req.method == 'DELETE') {
+        deleted.add(req.url.path);
+        return json({'ok': true});
+      }
+      int ms(DateTime d) => d.millisecondsSinceEpoch;
+      return json({
+        'mailboxes': [
+          {
+            'id': 'aaaaaaaa11111111',
+            'createdAt': ms(now.subtract(const Duration(days: 30))),
+            'lastSeenAt': ms(now.subtract(const Duration(hours: 3))),
+            'paused': false,
+            'tzOffset': 0,
+            'letters': [
+              {'id': 1, 'receivedAt': ms(now), 'revealDay': 1, 'openedAt': null, 'encrypted': 'AbCd… (1387 characters)'},
+            ],
+          },
+          {
+            'id': 'bbbbbbbb22222222',
+            'createdAt': ms(now.subtract(const Duration(days: 40))),
+            'lastSeenAt': ms(now.subtract(const Duration(days: 20))),
+            'paused': false,
+            'tzOffset': 0,
+            'letters': [],
+          },
+        ],
+      });
+    });
+    t.view.physicalSize = const Size(900, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(SendApp(
+      path: '/admin',
+      api: SiteApi('https://verba-amicorum.test', client: client),
+      navigate: (_) {},
+    ));
+    await t.pumpAndSettle();
+
+    await t.enterText(find.byKey(const Key('admin-token')), 'wrong');
+    await t.tap(find.text('Show'));
+    await t.pumpAndSettle();
+    expect(find.text('That token is not right.'), findsOneWidget);
+
+    await t.enterText(find.byKey(const Key('admin-token')), 'right');
+    await t.tap(find.text('Show'));
+    await t.pumpAndSettle();
+    expect(find.text('2 mailboxes, 1 inactive'), findsOneWidget);
+    expect(find.textContaining('last seen 3 hours ago'), findsOneWidget);
+    expect(find.textContaining('Inactive · created 40 days ago'), findsOneWidget);
+
+    await t.tap(find.textContaining('bbbbbbbb'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete mailbox'));
+    await t.pumpAndSettle();
+    expect(deleted, isEmpty, reason: 'asks first');
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(deleted, ['/api/admin/mailboxes/bbbbbbbb22222222']);
   });
 }

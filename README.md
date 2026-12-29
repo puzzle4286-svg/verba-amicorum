@@ -1,6 +1,6 @@
 # Verba Amicorum
 
-**Words of friends.** A private mailbox for a few words at a time. You get a code; friends type it on a
+**Words from friends.** A private mailbox for a few words at a time. You get a code; friends type it on a
 website and leave you a short letter (150 characters, plus an optional 15-character name). Letters are
 encrypted in their browser, so only your app can read them. You open **one letter a day**, and a mailbox
 takes at most **7 a week** (and no more than there are days left in the week); after that the website asks people to come back on Monday.

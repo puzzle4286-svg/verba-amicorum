@@ -107,11 +107,20 @@ class SiteApi {
   Future<void> send(String id, Map<String, Object> letter, String captcha) =>
       _send('POST', '/api/m/$id/letters', {...letter, 'captcha': captcha});
 
-  Future<Map<String, dynamic>> _send(String method, String path, [Map<String, Object>? body]) async {
+  /// The server owner's overview (needs the admin token; see docs/SERVER.md).
+  Future<List<AdminMailbox>> adminMailboxes(String token) async {
+    final body = await _send('GET', '/api/admin/mailboxes', null, token);
+    return [for (final m in body['mailboxes'] as List<dynamic>) AdminMailbox.fromJson(m as Map<String, dynamic>)];
+  }
+
+  Future<void> adminDelete(String token, String id) => _send('DELETE', '/api/admin/mailboxes/$id', null, token);
+
+  Future<Map<String, dynamic>> _send(String method, String path, [Map<String, Object>? body, String? adminToken]) async {
     final req = http.Request(method, Uri.parse('$baseUrl$path'));
-    if (body != null) {
+    if (adminToken != null) req.headers['authorization'] = 'Bearer $adminToken';
+    if (body != null || method != 'GET') {
       req.headers['content-type'] = 'application/json';
-      req.body = jsonEncode(body);
+      req.body = jsonEncode(body ?? const {});
     }
     http.Response res;
     try {
@@ -129,4 +138,47 @@ class SiteApi {
     if (res.statusCode >= 200 && res.statusCode < 300) return json;
     throw SiteException(res.statusCode, json['error'] as String? ?? 'http_${res.statusCode}', json);
   }
+}
+
+/// One mailbox as the server owner sees it: when it was last used and what it holds, all encrypted.
+class AdminMailbox {
+  const AdminMailbox({
+    required this.id,
+    required this.createdAt,
+    required this.lastSeenAt,
+    required this.paused,
+    required this.letters,
+  });
+
+  factory AdminMailbox.fromJson(Map<String, dynamic> j) => AdminMailbox(
+    id: j['id'] as String,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(j['createdAt'] as int),
+    lastSeenAt: j['lastSeenAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['lastSeenAt'] as int),
+    paused: j['paused'] as bool,
+    letters: [
+      for (final l in j['letters'] as List<dynamic>) AdminLetter.fromJson(l as Map<String, dynamic>),
+    ],
+  );
+
+  final String id;
+  final DateTime createdAt;
+
+  /// Null if the app never checked in.
+  final DateTime? lastSeenAt;
+  final bool paused;
+  final List<AdminLetter> letters;
+}
+
+class AdminLetter {
+  const AdminLetter({required this.receivedAt, required this.openedAt, required this.encrypted});
+
+  factory AdminLetter.fromJson(Map<String, dynamic> j) => AdminLetter(
+    receivedAt: DateTime.fromMillisecondsSinceEpoch(j['receivedAt'] as int),
+    openedAt: j['openedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
+    encrypted: j['encrypted'] as String,
+  );
+
+  final DateTime receivedAt;
+  final DateTime? openedAt;
+  final String encrypted;
 }

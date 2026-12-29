@@ -7,3 +7,4 @@ node_modules/
 # The sending website is built from app/ (see server/scripts/build-web.sh); only the placeholder is kept.
 server/public/*
 !server/public/.gitkeep
+server/.admin-token

@@ -65,3 +65,18 @@ Only what it needs, and nothing longer:
   opens, and your look (theme, accent, font, background). No sender names, no text, no history.
 - Invite codes, as hashes, until used or expired. Rate-limit counters keyed by a salted hash of the
   visitor's IP, deleted within two days. A daily job cleans up.
+
+## Overview of mailboxes (admin page)
+
+`https://<your-site>/admin` lists every mailbox: when its app last checked in, which are inactive
+(not seen for 14 days), how many letters it holds, and each letter as encrypted text. You never see
+a message: only the mailbox's owner has the key. There is a delete button per mailbox (its letters go
+with it). It needs a secret that only you have:
+
+```bash
+cd server
+head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n' > .admin-token   # git-ignored
+npx wrangler secret put ADMIN_TOKEN < .admin-token
+```
+
+Paste the token from `.admin-token` into the page. Without the secret the page's API does not exist.
