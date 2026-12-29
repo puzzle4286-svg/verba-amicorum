@@ -20,7 +20,6 @@ class TodayScreen extends StatelessWidget {
       builder: (context, _) {
         final c = controller;
         final status = c.status;
-        final canOpen = c.canOpen;
         return Column(
           children: [
             Expanded(
@@ -95,18 +94,6 @@ class TodayScreen extends StatelessWidget {
                 ],
               ),
             ),
-            if (canOpen)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: c.busy ? null : c.openToday,
-                    icon: const Icon(Icons.drafts_outlined),
-                    label: const Text("Open today's letter"),
-                  ),
-                ),
-              ),
           ],
         );
       },
@@ -165,8 +152,8 @@ class _Hero extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             more > 0
-                ? '$more more waiting. The next one opens tomorrow.'
-                : 'No more waiting. Check back tomorrow.',
+                ? '$more more on the way, one each day.'
+                : 'No more on the way. Check back tomorrow.',
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
@@ -176,19 +163,25 @@ class _Hero extends StatelessWidget {
     final waiting = controller.waiting.length;
     if (waiting > 0) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Column(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(
           children: [
-            Text(
-              '$waiting',
-              style: theme.textTheme.displayMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: scheme.primary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                shadows: Neon.textGlow(context, scheme.primary),
+            Icon(Icons.schedule, size: 40, color: scheme.primary),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Your next letter shows up tomorrow',
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(
+                    waiting == 1 ? 'One is on the way.' : '$waiting are on the way, one each day.',
+                    style: muted,
+                  ),
+                ],
               ),
             ),
-            Text(waiting == 1 ? 'letter waiting' : 'letters waiting', style: muted),
           ],
         ),
       );
@@ -196,7 +189,7 @@ class _Hero extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Center(child: Text('No letters waiting. Share your code from Settings.', style: muted)),
+      child: Center(child: Text('No letters yet. Share your code from Settings.', style: muted)),
     );
   }
 }

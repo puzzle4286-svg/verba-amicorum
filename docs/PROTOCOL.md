@@ -13,8 +13,8 @@ Implemented in `app/lib/core/crypto.dart` (the sending website and the owner's a
 1. Sender fetches the owner's public key `rpk` (32 bytes) from `GET /api/m/:id`.
 2. Sender makes an ephemeral X25519 key pair `(esk, epk)`; `shared = X25519(esk, rpk)`.
 3. `key = HKDF-SHA256(ikm = shared, salt = epk ‖ rpk, info = "verba-v1")`, 32 bytes.
-4. Plaintext is JSON `{"m": message, "n": name}` (message ≤ 50 characters, name ≤ 15),
-   padded with spaces to exactly 512 bytes, so every letter has the same size.
+4. Plaintext is JSON `{"m": message, "n": name}` (message ≤ 150 characters, name ≤ 15),
+   padded with spaces to exactly 1024 bytes, so every letter has the same size.
 5. `ct = AES-256-GCM(key, nonce = 12 random bytes, plaintext)`; the 16-byte tag is appended.
 6. Sent: `{ "v": 1, "epk", "n" (nonce), "ct", "captcha" }`, the first four base64url without padding.
 
@@ -44,7 +44,8 @@ The public `:id` is the **recipient code** in lower case without dashes (`abcdef
 ## Rules enforced by the server
 
 - **Weekly cap**: at most `WEEKLY_CAPACITY` (default 7) letters per mailbox per calendar week
-  (Monday to Sunday in the owner's time zone). The count lives on the mailbox row and is bumped in the
+  (Monday to Sunday in the owner's time zone), and never more than the days left in the week (today
+  included): each letter gets its own day, so on Wednesday a mailbox takes at most 5. The count lives on the mailbox row and is bumped in the
   same transaction that stores the letter, so concurrent senders cannot overshoot.
 - **One letter a day**: each letter gets a `revealDay` on arrival: the later of its arrival day and the day
   after the previous letter's. The app downloads everything but opens at most one per day, oldest first.

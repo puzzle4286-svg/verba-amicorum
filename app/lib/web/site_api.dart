@@ -73,6 +73,18 @@ class MailboxInfo {
     turnstileSiteKey: j['turnstileSiteKey'] as String?,
   );
 
+  /// The same mailbox after one more letter was sent to it.
+  MailboxInfo afterOne() => MailboxInfo(
+    publicKey: publicKey,
+    paused: paused,
+    full: count + 1 >= capacity,
+    count: count + 1,
+    capacity: capacity,
+    resetsAt: resetsAt,
+    look: look,
+    turnstileSiteKey: turnstileSiteKey,
+  );
+
   final String publicKey;
   final bool paused;
   final bool full;

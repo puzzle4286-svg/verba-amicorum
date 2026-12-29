@@ -48,16 +48,11 @@ void main() {
       final c = AppController(MemoryStorage(StoredData(account: await vectorAccount())), httpClient: server.client);
       await pumpApp(tester, c);
 
-      expect(find.text('3'), findsOneWidget);
-      expect(find.text("Open today's letter"), findsOneWidget);
-
-      await tester.tap(find.text("Open today's letter"));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pump();
-
+      // Today's letter shows by itself; there is nothing to press.
+      expect(find.text("Open today's letter"), findsNothing);
+      expect(find.text('2 more on the way, one each day.'), findsOneWidget);
       expect(find.text(vector['message'] as String), findsOneWidget);
       expect(find.text('from ${vector['name']}'), findsOneWidget);
-      expect(find.text("Open today's letter"), findsNothing);
 
       expect(find.byType(NavigationBar), findsNothing);
       expect(find.text('Your code'), findsNothing, reason: 'the code lives in Settings');

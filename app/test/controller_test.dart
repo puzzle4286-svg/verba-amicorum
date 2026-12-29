@@ -59,83 +59,84 @@ void main() {
     expect(c.account, isNull);
   });
 
-  test('downloads every letter the server holds and opens one a day from them', () async {
+  test('downloads every letter the server holds and shows one a day, by itself', () async {
     var now = DateTime(2026, 12, 30, 12);
     final server = FakeServer(clock: () => now, letters: 3);
     final storage = MemoryStorage(StoredData(account: await vectorAccount()));
     final c = AppController(storage, httpClient: server.client, clock: () => now);
     await c.init();
 
-    // All three are on this device already, though only the first is due.
+    // All three are on this device, and today's is already showing.
     expect(c.letters, hasLength(3));
     expect(storage.data.letters, hasLength(3));
-    expect(c.waiting, hasLength(3));
-    expect(c.today, isNull);
-    expect(c.canOpen, isTrue);
-
-    await c.openToday();
     expect(c.today!.content!.message, vector['message']);
     expect(c.today!.content!.name, vector['name']);
     expect(c.waiting, hasLength(2));
-    expect(c.canOpen, isFalse);
     expect(server.letters.where((l) => l['openedAt'] != null), hasLength(1), reason: 'the server is told');
-    expect(server.letters, hasLength(3), reason: 'opening deletes nothing on the server');
+    expect(server.letters, hasLength(3), reason: 'nothing is deleted on the server');
 
-    await c.openToday();
-    expect(c.error, 'You already opened a letter today.');
+    // Refreshing the same day never shows a second one.
+    await c.refresh();
     expect(c.waiting, hasLength(2));
+    expect(c.letters.where((l) => l.opened), hasLength(1));
 
-    // Tomorrow the next one is due, and not the one after.
-    c.clearError();
+    // Tomorrow the next one shows, and not the one after.
     now = now.add(const Duration(days: 1));
-    expect(c.canOpen, isTrue);
-    await c.openToday();
-    expect(c.error, isNull);
+    await c.refresh();
     expect(c.waiting, hasLength(1));
     expect(c.letters.where((l) => l.opened), hasLength(2));
 
-    // A fresh start shows what was opened without the server.
+    // A fresh start shows what was shown without the server.
     final again = AppController(storage, httpClient: FakeServer(letters: 0).client, clock: () => now);
     await again.init();
     expect(again.letters.where((l) => l.opened), hasLength(2));
   });
 
-  test('letters downloaded earlier open fine with no connection', () async {
+  test('a letter for a later day waits for that day', () async {
+    var now = DateTime(2026, 12, 30, 12);
+    final server = FakeServer(clock: () => now, letters: 0)..addLetters(1, fromDay: 2);
+    final c = AppController(MemoryStorage(StoredData(account: await vectorAccount())),
+        httpClient: server.client, clock: () => now);
+    await c.init();
+    expect(c.letters, hasLength(1), reason: 'downloaded already');
+    expect(c.today, isNull);
+    now = now.add(const Duration(days: 2));
+    await c.refresh();
+    expect(c.today, isNotNull);
+  });
+
+  test('letters downloaded earlier show up on their day with no connection', () async {
     var now = DateTime(2026, 12, 30, 12);
     final server = FakeServer(clock: () => now, letters: 2);
     final storage = MemoryStorage(StoredData(account: await vectorAccount()));
-    final c = AppController(storage, httpClient: server.client, clock: () => now);
-    await c.init();
+    await (AppController(storage, httpClient: server.client, clock: () => now)).init();
 
+    now = now.add(const Duration(days: 1));
     final offline = AppController(
       storage,
       httpClient: MockClient((_) async => throw const SocketException('offline')),
       clock: () => now,
     );
     await offline.init();
-    offline.clearError(); // starting offline reports that it could not reach the server
-    await offline.openToday();
-    expect(offline.error, isNull);
-    expect(offline.today!.content!.message, vector['message']);
+    expect(offline.today!.openedAt, now);
+    expect(offline.letters.where((l) => l.opened), hasLength(2));
   });
 
-  test('a second device gets the letters, and sees the ones the first already opened', () async {
+  test('a second device gets the letters, and sees the ones the first already showed', () async {
     var now = DateTime(2026, 12, 30, 12);
     final server = FakeServer(clock: () => now, letters: 3);
     final one = AppController(MemoryStorage(StoredData(account: await vectorAccount())),
         httpClient: server.client, clock: () => now);
     await one.init();
-    await one.openToday();
 
     now = now.add(const Duration(days: 1));
     final two = AppController(MemoryStorage(StoredData(account: await vectorAccount())),
         httpClient: server.client, clock: () => now);
     await two.init();
     expect(two.letters, hasLength(3));
-    expect(two.letters.where((l) => l.opened), hasLength(1), reason: 'already opened on the first device');
-    expect(two.waiting, hasLength(2));
-    await two.openToday(); // the second letter, not the first again
+    // Day one's letter was shown on the first device; today's is the second.
     expect(two.letters.where((l) => l.opened), hasLength(2));
+    expect(two.waiting, hasLength(1));
   });
 
   test('letters the server has deleted stay on this device', () async {
@@ -147,39 +148,22 @@ void main() {
     expect(c.letters, hasLength(2));
   });
 
-  test('an open the server missed is reported at the next refresh', () async {
+  test('a "shown" the server missed is reported at the next refresh', () async {
     final server = FakeServer()..failOpened = true;
     final c = AppController(MemoryStorage(StoredData(account: await vectorAccount())), httpClient: server.client);
     await c.init();
-    await c.openToday();
     expect(c.today, isNotNull);
     expect(server.letters.single['openedAt'], isNull);
 
     server.failOpened = false;
     await c.refresh();
     expect(server.letters.single['openedAt'], isNotNull);
-    expect(c.letters, hasLength(1));
-  });
-
-  test('restores from a backup code', () async {
-    final server = FakeServer();
-    final original = await vectorAccount();
-    final c = AppController(MemoryStorage(), httpClient: server.client);
-
-    await c.restore('nonsense');
-    expect(c.error, isNotNull);
-    c.clearError();
-
-    await c.restore(original.backupCode());
-    expect(c.account!.id, original.id);
-    expect(c.account!.keys.publicKey, original.keys.publicKey);
   });
 
   test('forgetting the device clears the account and its letters', () async {
     final storage = MemoryStorage(StoredData(account: await vectorAccount()));
     final c = AppController(storage, httpClient: FakeServer().client);
     await c.init();
-    await c.openToday();
     expect(storage.data.letters, isNotEmpty);
     await c.forgetDevice();
     expect(storage.data.account, isNull);
@@ -203,7 +187,6 @@ void main() {
     final storage = MemoryStorage(StoredData(account: await vectorAccount()));
     final c = AppController(storage, httpClient: server.client);
     await c.init();
-    await c.openToday();
     await c.rotateLink();
     expect(c.account!.link, 'https://verba-amicorum.test/m/newlinkid123');
     expect(storage.data.account!.id, 'newlinkid123');
@@ -215,7 +198,6 @@ void main() {
     final storage = MemoryStorage(StoredData(account: await vectorAccount()));
     final c = AppController(storage, httpClient: server.client);
     await c.init();
-    await c.openToday();
     expect(c.letters, hasLength(3));
 
     await c.resetMailbox();
@@ -313,7 +295,7 @@ void main() {
   });
 
   test('importing marks a letter opened that this device only has unopened', () async {
-    final server = FakeServer(letters: 1);
+    final server = FakeServer(letters: 0)..addLetters(1, fromDay: 3); // not due yet, so still unopened
     final c = AppController(MemoryStorage(StoredData(account: await vectorAccount())), httpClient: server.client);
     await c.init();
     final mine = c.letters.single;

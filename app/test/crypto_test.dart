@@ -48,11 +48,11 @@ void main() {
       final short = await LetterCrypto.encrypt(recipientPublicKey: keys.publicKey, message: 'Hi', name: 'Jo');
       final long = await LetterCrypto.encrypt(
         recipientPublicKey: keys.publicKey,
-        message: '😀' * 50,
+        message: '😀' * 150,
         name: 'Zoë' * 5,
       );
       for (final l in [short, long]) {
-        expect((l['ct'] as String).length, 704);
+        expect((l['ct'] as String).length, 1387);
         expect((l['epk'] as String).length, 43);
         expect((l['n'] as String).length, 16);
         expect(l['v'], 1);
@@ -70,19 +70,19 @@ void main() {
         nonce: long['n'] as String,
         ct: long['ct'] as String,
       );
-      expect(big.message, '😀' * 50);
+      expect(big.message, '😀' * 150);
     });
 
     test('cuts to the limits and turns control characters into spaces', () async {
       final keys = await LetterCrypto.generateKeyPair();
       final l = await LetterCrypto.encrypt(
         recipientPublicKey: keys.publicKey,
-        message: 'a' * 80,
+        message: 'a' * 200,
         name: 'x\ny${'z' * 30}',
       );
       final out = await LetterCrypto.decrypt(
         keys: keys, epk: l['epk'] as String, nonce: l['n'] as String, ct: l['ct'] as String);
-      expect(out.message, 'a' * 50);
+      expect(out.message, 'a' * 150);
       expect(out.name, 'x y${'z' * 12}');
     });
 

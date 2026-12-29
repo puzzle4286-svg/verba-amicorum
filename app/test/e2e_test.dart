@@ -41,25 +41,24 @@ void main() {
     expect(await send('First letter ✉️', 'Ann'), 0);
     expect(await send('Second letter', ''), 0);
     await c.refresh();
-    expect(c.waiting, hasLength(2));
+    expect(c.waiting, hasLength(1), reason: "one is showing, one waits for tomorrow");
     expect(c.status!.weekCount, 2);
-    expect(c.today, isNull);
 
-    await c.openToday();
-    expect(c.error, isNull);
     expect(c.today!.content!.message, 'First letter ✉️');
     expect(c.today!.content!.name, 'Ann');
     expect(storage.data.letters, hasLength(2), reason: 'both letters were downloaded');
 
-    await c.openToday(); // a second one the same day is refused
-    expect(c.error, isNotNull);
+    await c.refresh(); // a second one the same day never shows
+    expect(c.letters.where((l) => l.opened), hasLength(1));
 
-    // Fill the week: 7 in total, from one guest address, then it is full.
-    for (var i = 0; i < 5; i++) {
-      final r = await Process.run('node', ['../tools/send-letter.mjs', server, id, 'filler $i', '', '198.51.100.9']);
-      expect(r.exitCode, 0);
+    // Fill the week (7 at most, and no more than the days left), from one guest address; then it is full.
+    var sent = 2;
+    while ((await Process.run('node', ['../tools/send-letter.mjs', server, id, 'filler $sent', '', '198.51.100.9']))
+            .exitCode ==
+        0) {
+      sent++;
     }
-    expect(await send('one too many', ''), isNot(0));
+    expect(sent, lessThanOrEqualTo(7));
     await c.refresh();
     expect(c.status!.full, isTrue);
 

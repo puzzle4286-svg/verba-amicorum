@@ -4,9 +4,9 @@
 // Scheme (see docs/PROTOCOL.md): ephemeral X25519 -> HKDF-SHA256 -> AES-256-GCM.
 // Only the holder of the recipient's private key can decrypt.
 
-export const MAX_MESSAGE = 50;
+export const MAX_MESSAGE = 150;
 export const MAX_NAME = 15;
-export const PLAINTEXT_BYTES = 512; // letters are padded to this size
+export const PLAINTEXT_BYTES = 1024; // letters are padded to this size
 const INFO = new TextEncoder().encode("verba-v1");
 
 export function b64urlEncode(bytes) {

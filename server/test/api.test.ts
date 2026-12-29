@@ -16,7 +16,7 @@ import {
 } from "./helpers";
 
 // Wednesday 2026-12-30 12:00 UTC
-const START = Date.parse("2026-12-30T12:00:00Z");
+const START = Date.parse("2026-12-28T12:00:00Z"); // a Monday
 const DAY = 86_400_000;
 const db = () => (env as any).DB as D1Database;
 const count = async (table: string) => (await db().prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
@@ -367,6 +367,34 @@ describe("owner controls", () => {
   });
 });
 
+describe("days left in the week", () => {
+  it("takes no more letters than there are days left, counting today", async () => {
+    vi.setSystemTime(START + 2 * DAY); // Wednesday: Wed, Thu, Fri, Sat, Sun
+    const mb = await registerMailbox();
+    const info = async () => (await (await api(`/api/m/${mb.id}`)).json()) as any;
+    expect((await info()).capacity).toBe(5);
+    for (let i = 0; i < 5; i++) expect((await sendLetter(mb, `l${i}`, "", `203.0.113.${i + 1}`)).status).toBe(201);
+    expect((await sendLetter(mb, "one too many", "", "203.0.113.9")).status).toBe(409);
+    const i = await info();
+    expect([i.full, i.count, i.capacity]).toEqual([true, 5, 5]);
+
+    // Each letter got its own day, Wednesday to Sunday.
+    const days = ((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters.map((l: any) => l.revealDay);
+    const wed = Math.floor(Date.now() / DAY);
+    expect(days).toEqual([wed, wed + 1, wed + 2, wed + 3, wed + 4]);
+  });
+
+  it("a Monday mailbox takes the full 7, and Monday's letters make room for fewer later", async () => {
+    const mb = await registerMailbox(); // Monday
+    const info = async () => (await (await api(`/api/m/${mb.id}`)).json()) as any;
+    expect((await info()).capacity).toBe(7);
+    await sendLetter(mb);
+    vi.setSystemTime(START + 3 * DAY); // Thursday: Monday's letter is used up
+    const i = await info();
+    expect(i.capacity - i.count).toBe(4); // Thu, Fri, Sat, Sun
+  });
+});
+
 describe("keeping nothing we don't need", () => {
   it("keeps a letter through the week after it arrives, then deletes it; also expired invites and stale counters", async () => {
     const mb = await registerMailbox();
@@ -374,13 +402,13 @@ describe("keeping nothing we don't need", () => {
     await makeInvite("STAL-EINV-ITEX", START + DAY); // valid now, expires tomorrow
     expect(await count("letters")).toBe(1);
 
-    vi.setSystemTime(START + 10 * DAY); // Saturday of the next week
+    vi.setSystemTime(START + 12 * DAY); // Saturday of the next week
     await prune(env as any, Date.now());
     expect(await count("letters")).toBe(1); // still within "this week and the next"
     expect(await count("invites")).toBe(0); // expired
     expect(await count("rate_limits")).toBe(0);
 
-    vi.setSystemTime(START + 12 * DAY); // Monday, two weeks on
+    vi.setSystemTime(START + 14 * DAY); // Monday, two weeks on
     await prune(env as any, Date.now());
     expect(await count("letters")).toBe(0);
   });

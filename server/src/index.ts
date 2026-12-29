@@ -17,11 +17,11 @@ export type { Env };
 
 // ---- Wire format (see docs/PROTOCOL.md) ----------------------------------
 // Every letter is exactly this size, so the server learns nothing about length.
-const PLAINTEXT_BYTES = 512;
+const PLAINTEXT_BYTES = 1024;
 const B64_RE = /^[A-Za-z0-9_-]+$/;
 const LEN_PUBKEY = 43; // 32 bytes, base64url without padding
 const LEN_NONCE = 16; // 12 bytes
-const LEN_CT = Math.ceil(((PLAINTEXT_BYTES + 16) * 4) / 3); // 704
+const LEN_CT = Math.ceil(((PLAINTEXT_BYTES + 16) * 4) / 3); // 1387
 /** No i, l, o, 0, 1: easy to read out and type. */
 const ID_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
@@ -50,6 +50,19 @@ const MAILBOX_COLS =
 /** Letters received in the current week. The counter lives on the mailbox row. */
 const weekCount = (mb: Mailbox, now: number) =>
   mb.week_idx === weekIndex(now, mb.tz_offset) ? mb.week_count : 0;
+
+/** The last local day (Sunday) of the week that contains [now]. */
+const weekEndDay = (now: number, offset: number) => (weekIndex(now, offset) + 1) * 7 - 4;
+
+/**
+ * How many more letters this mailbox takes this week: at most the weekly cap, and never more than the
+ * days left in the week (each letter gets its own day, and nothing is queued into next week).
+ */
+function room(mb: Mailbox, now: number): number {
+  const nextDay = Math.max(localDay(now, mb.tz_offset), mb.last_reveal_day + 1);
+  const days = weekEndDay(now, mb.tz_offset) - nextDay + 1;
+  return Math.max(0, Math.min(mb.weekly_capacity - weekCount(mb, now), days));
+}
 
 // ---- Registration ----------------------------------------------------------
 
@@ -117,13 +130,14 @@ async function requireMailbox(req: Request, env: Env, linkId: string, now: numbe
 async function publicInfo(req: Request, env: Env, linkId: string, now: number) {
   const mb = await requireMailbox(req, env, linkId, now);
   const count = weekCount(mb, now);
-  const full = count >= mb.weekly_capacity;
+  const left = room(mb, now);
+  const full = left <= 0;
   return json({
     publicKey: mb.public_key,
     paused: !!mb.paused,
     full,
     count,
-    capacity: mb.weekly_capacity,
+    capacity: count + left,
     resetsAt: full ? resetsAt(mb, now) : null,
     style: readStyle(mb.style),
     turnstileSiteKey: env.TURNSTILE_SITE_KEY ?? null,
@@ -139,7 +153,7 @@ async function postLetter(req: Request, env: Env, linkId: string, now: number) {
   }
   const mb = await requireMailbox(req, env, linkId, now);
   if (mb.paused) throw new HttpError(423, "mailbox_paused");
-  if (weekCount(mb, now) >= mb.weekly_capacity) {
+  if (room(mb, now) <= 0) {
     throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
   }
 
@@ -158,8 +172,8 @@ async function postLetter(req: Request, env: Env, linkId: string, now: number) {
       `UPDATE mailboxes
          SET week_idx = ?2, week_count = CASE WHEN week_idx = ?2 THEN week_count + 1 ELSE 1 END,
              last_reveal_day = MAX(?3, last_reveal_day + 1)
-       WHERE id = ?1 AND (week_idx <> ?2 OR week_count < weekly_capacity)`,
-    ).bind(mb.id, week, today),
+       WHERE id = ?1 AND (week_idx <> ?2 OR week_count < weekly_capacity) AND MAX(?3, last_reveal_day + 1) <= ?4`,
+    ).bind(mb.id, week, today, weekEndDay(now, mb.tz_offset)),
     env.DB.prepare(
       `INSERT INTO letters (mailbox_id, week, epk, nonce, ct, received_at, reveal_day)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, last_reveal_day FROM mailboxes WHERE id = ?1 AND changes() > 0`,
@@ -204,7 +218,7 @@ async function status(env: Env, mb: Mailbox, now: number) {
   return json({
     id: mb.link_id,
     paused: !!mb.paused,
-    capacity: mb.weekly_capacity,
+    capacity: weekCount(mb, now) + room(mb, now),
     weekCount: weekCount(mb, now),
   });
 }

@@ -195,9 +195,6 @@ class AppController extends ChangeNotifier {
     return null;
   }
 
-  /// Nothing opened yet today, and one is ready.
-  bool get canOpen => today == null && nextDue != null;
-
   Future<void> _guard(Future<void> Function() body) async {
     if (busy) return;
     busy = true;
@@ -257,7 +254,13 @@ class AppController extends ChangeNotifier {
     await _load();
   }
 
-  Future<void> refresh() => _guard(_load);
+  Future<void> refresh() => _guard(() async {
+    try {
+      await _load();
+    } finally {
+      await _openDue(); // also offline: letters already here still show on their day
+    }
+  });
 
   Future<void> _load() async {
     if (account == null) return;
@@ -270,6 +273,7 @@ class AppController extends ChangeNotifier {
     }
 
     await _syncLetters(api);
+    await _openDue();
   }
 
   /// Downloads every letter the server holds that this device lacks, and swaps "opened" with it.
@@ -321,31 +325,20 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Opens today's letter (one a day). The letters are already on this device, so this works offline.
-  Future<void> openToday() => _guard(() async {
-    try {
-      await _load(); // pick up anything new first; being offline is fine
-    } on Object {
-      // Carry on with what is here.
-    }
-    if (today != null) {
-      error = 'You already opened a letter today.';
-      return;
-    }
+  /// Shows today's letter: if none has been shown today and one is due, it is the letter of the day.
+  /// Happens by itself whenever the app loads, so nothing to press. It never shows more than one a day.
+  Future<void> _openDue() async {
+    if (account == null || today != null) return;
     final next = nextDue;
-    if (next == null) {
-      error = 'No letters are waiting.';
-      return;
-    }
-    final now = _clock();
-    letters = _sorted([for (final l in letters) l.id == next.id ? l.markOpened(now) : l]);
+    if (next == null) return;
+    letters = _sorted([for (final l in letters) l.id == next.id ? l.markOpened(_clock()) : l]);
     await _persist();
     try {
       await _api.markOpened([next.id]);
     } on Object {
       // The next refresh tells the server.
     }
-  });
+  }
 
   /// Adds the letters (and settings) from an exported CSV file. Returns a sentence saying what happened.
   Future<String> importCsv(String csv) async {

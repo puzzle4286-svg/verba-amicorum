@@ -26,6 +26,6 @@
 		// Public Turnstile site key. Replace with yours (see README); the secret is a Worker secret.
 		"TURNSTILE_SITE_KEY": "0x4AAAAAAHIW8dk2rf93fzZt"
 	},
-	// Daily housekeeping: expired invites, rate-limit counters, uncollected letters.
+	// Daily housekeeping: expired invites, rate-limit counters, letters past their week.
 	"triggers": { "crons": ["23 3 * * *"] }
 }

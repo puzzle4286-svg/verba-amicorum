@@ -28,9 +28,9 @@ class LetterContent {
 class LetterCrypto {
   LetterCrypto._();
 
-  static const maxMessage = 50;
+  static const maxMessage = 150;
   static const maxName = 15;
-  static const plaintextBytes = 512;
+  static const plaintextBytes = 1024;
 
   static final _x25519 = X25519();
   static final _gcm = AesGcm.with256bits();

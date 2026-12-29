@@ -337,6 +337,8 @@ class _MailboxPageState extends State<_MailboxPage> {
   bool _sending = false;
   String? _error;
   int _left = 0;
+  String _sentMessage = '';
+  String _sentName = '';
 
   @override
   void initState() {
@@ -384,6 +386,8 @@ class _MailboxPageState extends State<_MailboxPage> {
       await widget.api.send(widget.id, letter, _token!);
       if (!mounted) return;
       setState(() {
+        _sentMessage = _message.text.trim();
+        _sentName = _name.text;
         _left = info.capacity - info.count - 1;
         _phase = _Phase.sent;
       });
@@ -456,20 +460,69 @@ class _MailboxPageState extends State<_MailboxPage> {
               '${_resetsAt == null ? '' : ' (on ${_dayName(_resetsAt!)})'} to send more. '
               'Each mailbox takes a limited number of letters a week so the owner can read them one a day.',
         ),
-        _Phase.sent => _Note(
+        _Phase.sent => _sentView(context),
+        _Phase.writing => _form(context),
+      },
+    );
+  }
+
+  /// The letter as the owner will see it, then what happens next.
+  Widget _sentView(BuildContext context) {
+    final look = widget.look;
+    final scheme = Theme.of(context).colorScheme;
+    final family = look.font.family;
+    final name = _sentName.trim().isEmpty ? 'Anonymous' : _sentName.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Letter sent',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(color: scheme.onSurface),
+        ),
+        const SizedBox(height: 16),
+        _Paper(
           look: look,
-          title: 'Letter sent',
-          body:
-              'It was encrypted on your device. Only the owner can read it, one letter a day. '
-              '${_left > 0 ? 'This mailbox can take $_left more ${_left == 1 ? 'letter' : 'letters'} this week.' : 'That was the last letter it takes this week.'}',
-          action: TextButton(
-            style: TextButton.styleFrom(foregroundColor: look.bg.ink, padding: EdgeInsets.zero),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(
+                _sentMessage,
+                style: TextStyle(fontFamily: family, fontSize: 26, height: 1.25, color: look.bg.ink),
+              ),
+              const SizedBox(height: 12),
+              Text('from $name', style: TextStyle(fontFamily: family, fontSize: 19, color: look.bg.inkSoft)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'It was encrypted on your device. Only the owner can read it, one letter a day. '
+          '${_left > 0 ? 'This mailbox can take $_left more ${_left == 1 ? 'letter' : 'letters'} this week.' : 'That was the last letter it takes this week.'}',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 20),
+        if (_left > 0) ...[
+          FilledButton(
+            onPressed: () => setState(() {
+              _message.clear();
+              _token = null;
+              _error = null;
+              _info = _info!.afterOne();
+              _phase = _Phase.writing;
+            }),
+            child: const Text('Write another letter to this person'),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Center(
+          child: TextButton(
             onPressed: () => widget.navigate('/'),
             child: const Text('Write to someone else'),
           ),
         ),
-        _Phase.writing => _form(context),
-      },
+      ],
     );
   }
 
