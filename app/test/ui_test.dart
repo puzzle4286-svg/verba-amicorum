@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postbox/core/controller.dart';
-import 'package:postbox/core/crypto.dart';
-import 'package:postbox/core/storage.dart';
-import 'package:postbox/main.dart';
+import 'package:verba_amicorum/core/controller.dart';
+import 'package:verba_amicorum/core/crypto.dart';
+import 'package:verba_amicorum/core/storage.dart';
+import 'package:verba_amicorum/main.dart';
 
 import 'support.dart';
 
 Future<void> pumpApp(WidgetTester tester, AppController c) async {
   await tester.runAsync(c.init);
-  await tester.pumpWidget(PostboxApp(controller: c));
+  await tester.pumpWidget(VerbaApp(controller: c));
   await tester.pump();
 }
 

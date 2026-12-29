@@ -1,4 +1,4 @@
-# Postbox protocol
+# Verba Amicorum protocol
 
 ## Parties
 
@@ -12,7 +12,7 @@ Implemented in `server/public/crypto.js` (sender) and `app/lib/core/crypto.dart`
 
 1. Sender fetches the owner's public key `rpk` (32 bytes) from `GET /api/m/:id`.
 2. Sender makes an ephemeral X25519 key pair `(esk, epk)`; `shared = X25519(esk, rpk)`.
-3. `key = HKDF-SHA256(ikm = shared, salt = epk ‖ rpk, info = "postbox-v1")`, 32 bytes.
+3. `key = HKDF-SHA256(ikm = shared, salt = epk ‖ rpk, info = "verba-v1")`, 32 bytes.
 4. Plaintext is JSON `{"m": message, "n": name}` (message ≤ 50 characters, name ≤ 15),
    padded with spaces to exactly 512 bytes, so every letter has the same size.
 5. `ct = AES-256-GCM(key, nonce = 12 random bytes, plaintext)`; the 16-byte tag is appended.

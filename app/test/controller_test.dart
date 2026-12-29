@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postbox/core/api.dart';
-import 'package:postbox/core/controller.dart';
-import 'package:postbox/core/storage.dart';
+import 'package:verba_amicorum/core/api.dart';
+import 'package:verba_amicorum/core/controller.dart';
+import 'package:verba_amicorum/core/storage.dart';
 
 import 'support.dart';
 
@@ -10,15 +10,15 @@ void main() {
     final server = FakeServer();
     final storage = MemoryStorage();
     final c = AppController(storage, httpClient: server.client);
-    await c.createMailbox('postbox.test', inviteCode: ' $goodInvite ');
+    await c.createMailbox('verba-amicorum.test', inviteCode: ' $goodInvite ');
 
     expect(c.error, isNull);
-    expect(c.account!.link, 'https://postbox.test/m/abcdefghjkmn');
+    expect(c.account!.link, 'https://verba-amicorum.test/m/abcdefghjkmn');
     expect(c.account!.code, 'ABCD-EFGH-JKMN');
     expect(storage.data.account!.token, 'secret-token');
 
     final register = server.requests.first;
-    expect(register.url.toString(), 'https://postbox.test/api/mailboxes');
+    expect(register.url.toString(), 'https://verba-amicorum.test/api/mailboxes');
     expect(register.body, contains('"publicKey"'));
     expect(register.body, contains('"inviteCode":"$goodInvite"'));
     expect(register.body, isNot(contains('privateKey')), reason: 'the private key never leaves the device');
@@ -28,20 +28,20 @@ void main() {
     final server = FakeServer();
     final c = AppController(MemoryStorage(), httpClient: server.client);
 
-    await c.createMailbox('postbox.test', inviteCode: 'WRONG-WRONG-WRONG');
+    await c.createMailbox('verba-amicorum.test', inviteCode: 'WRONG-WRONG-WRONG');
     expect(c.error, ApiException(403, 'bad_invite_code').message);
     expect(c.account, isNull);
 
-    await c.createMailbox('postbox.test', inviteCode: '  ');
+    await c.createMailbox('verba-amicorum.test', inviteCode: '  ');
     expect(c.error, contains('invite code'));
 
     c.clearError();
-    await c.createMailbox('postbox.test', inviteCode: goodInvite);
+    await c.createMailbox('verba-amicorum.test', inviteCode: goodInvite);
     expect(c.account, isNotNull);
 
     // Same code again, on another install: refused.
     final other = AppController(MemoryStorage(), httpClient: server.client);
-    await other.createMailbox('postbox.test', inviteCode: goodInvite);
+    await other.createMailbox('verba-amicorum.test', inviteCode: goodInvite);
     expect(other.account, isNull);
   });
 
@@ -137,7 +137,7 @@ void main() {
     await c.init();
     await c.openToday();
     await c.rotateLink();
-    expect(c.account!.link, 'https://postbox.test/m/newlinkid123');
+    expect(c.account!.link, 'https://verba-amicorum.test/m/newlinkid123');
     expect(storage.data.account!.id, 'newlinkid123');
     expect(c.letters, hasLength(1));
   });
@@ -172,7 +172,7 @@ void main() {
   });
 
   test('normalizeServerUrl', () {
-    expect(normalizeServerUrl('postbox.example.workers.dev/'), 'https://postbox.example.workers.dev');
+    expect(normalizeServerUrl('verba-amicorum.example.workers.dev/'), 'https://verba-amicorum.example.workers.dev');
     expect(normalizeServerUrl('http://localhost:8787'), 'http://localhost:8787');
     expect(normalizeServerUrl('http://example.com'), isNull);
     expect(normalizeServerUrl('  '), isNull);

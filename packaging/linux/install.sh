@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Installs Postbox for the current user. No root needed. Run it from the unpacked folder:
-#   tar -xzf postbox-linux-x64.tar.gz && cd postbox && ./install.sh
+# Installs Verba Amicorum for the current user. No root needed. Run it from the unpacked folder:
+#   tar -xzf verba-amicorum-linux-x64.tar.gz && cd verba-amicorum && ./install.sh
 # Safe to run again: it replaces the program and leaves your data alone.
 set -euo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
-DEST="$DATA/postbox"
+DEST="$DATA/verba-amicorum"
 APPS="$DATA/applications"
 
-[ -x "$SRC/postbox" ] || { echo "Run this from the unpacked postbox folder (postbox not found)." >&2; exit 1; }
+[ -x "$SRC/verba-amicorum" ] || { echo "Run this from the unpacked verba-amicorum folder (verba-amicorum not found)." >&2; exit 1; }
 
 if [ "$SRC" != "$DEST" ]; then
   rm -rf "$DEST.new"
@@ -19,28 +19,28 @@ if [ "$SRC" != "$DEST" ]; then
   mv "$DEST.new" "$DEST"
 fi
 # The marker lets the app update itself in this folder.
-[ -f "$DEST/.postbox-install" ] || echo "installed" > "$DEST/.postbox-install"
+[ -f "$DEST/.verba-amicorum-install" ] || echo "installed" > "$DEST/.verba-amicorum-install"
 
 mkdir -p "$APPS" "$HOME/.local/bin"
-cat > "$APPS/postbox.desktop" <<DESK
+cat > "$APPS/verba-amicorum.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=Postbox
+Name=Verba Amicorum
 Comment=Your private mailbox
-Exec=$DEST/postbox
+Exec=$DEST/verba-amicorum
 Path=$DEST
 Icon=mail-unread
 Terminal=false
 Categories=Network;
 DESK
-chmod +x "$APPS/postbox.desktop"
-ln -sf "$DEST/postbox" "$HOME/.local/bin/postbox"
+chmod +x "$APPS/verba-amicorum.desktop"
+ln -sf "$DEST/verba-amicorum" "$HOME/.local/bin/verba-amicorum"
 
 if [ -d "$HOME/Desktop" ]; then
-  cp "$APPS/postbox.desktop" "$HOME/Desktop/Postbox.desktop"
-  chmod +x "$HOME/Desktop/Postbox.desktop"
-  gio set "$HOME/Desktop/Postbox.desktop" metadata::trusted true 2>/dev/null || true
+  cp "$APPS/verba-amicorum.desktop" "$HOME/Desktop/Verba Amicorum.desktop"
+  chmod +x "$HOME/Desktop/Verba Amicorum.desktop"
+  gio set "$HOME/Desktop/Verba Amicorum.desktop" metadata::trusted true 2>/dev/null || true
 fi
 
-echo "Postbox is installed. Start it from your app menu, the Desktop icon, or by running: postbox"
+echo "Verba Amicorum is installed. Start it from your app menu, the Desktop icon, or by running: verba-amicorum"
 echo "Uninstall any time with: $DEST/uninstall.sh"

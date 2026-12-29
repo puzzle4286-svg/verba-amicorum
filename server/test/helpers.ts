@@ -15,7 +15,7 @@ export const api = (
   if (init.token) headers.set("authorization", `Bearer ${init.token}`);
   if (init.tz !== undefined) headers.set("x-tz-offset", String(init.tz));
   headers.set("cf-connecting-ip", init.ip ?? freshIp());
-  return SELF.fetch(`https://postbox.test${path}`, { ...init, headers });
+  return SELF.fetch(`https://verba-amicorum.test${path}`, { ...init, headers });
 };
 
 export const post = (
@@ -86,7 +86,7 @@ export async function decryptLetter(
   const shared = await crypto.subtle.deriveBits({ name: "X25519", public: epkKey } as any, recipient.privateKey, 256);
   const hkdf = await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]);
   const key = await crypto.subtle.deriveKey(
-    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array([...epk, ...rpk]), info: new TextEncoder().encode("postbox-v1") },
+    { name: "HKDF", hash: "SHA-256", salt: new Uint8Array([...epk, ...rpk]), info: new TextEncoder().encode("verba-v1") },
     hkdf,
     { name: "AES-GCM", length: 256 },
     false,

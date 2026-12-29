@@ -1,4 +1,4 @@
-# postbox
+# verba-amicorum
 
 Private one-letter-a-day mailbox
 

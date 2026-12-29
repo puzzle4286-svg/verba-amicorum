@@ -1,4 +1,4 @@
-// House UI theme (from the ui-guide skill), trimmed to what Postbox uses.
+// House UI theme (from the ui-guide skill), trimmed to what Verba Amicorum uses.
 // Wire-up in MaterialApp:
 //   theme: buildTheme(s.appearance, s.accent, style: s.style),
 //   scrollBehavior: const MaterialScrollBehavior().copyWith(

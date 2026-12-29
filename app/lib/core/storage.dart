@@ -50,7 +50,7 @@ class Account {
     'publicKey': b64Encode(keys.publicKey),
   };
 
-  static const _backupPrefix = 'postbox1.';
+  static const _backupPrefix = 'verba1.';
 
   /// One string that restores this mailbox on another device. Keep it secret.
   String backupCode() =>
@@ -170,7 +170,7 @@ class MemoryStorage implements Storage {
 
 /// A JSON file in the app's support folder, readable only by the user.
 class FileStorage implements Storage {
-  FileStorage({this.fileName = 'postbox.json'});
+  FileStorage({this.fileName = 'verba-amicorum.json'});
 
   final String fileName;
 

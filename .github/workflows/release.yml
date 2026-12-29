@@ -31,20 +31,20 @@ jobs:
         run: |
           flutter pub get
           flutter test
-          flutter build linux --release --dart-define=POSTBOX_SERVER="${POSTBOX_SERVER}"
+          flutter build linux --release --dart-define=VERBA_SERVER="${VERBA_SERVER}"
         env:
-          # Set the repository variable POSTBOX_SERVER to your own Worker URL.
-          POSTBOX_SERVER: ${{ vars.POSTBOX_SERVER || 'https://postbox.quietletterbox.workers.dev' }}
+          # Set the repository variable VERBA_SERVER to your own Worker URL.
+          VERBA_SERVER: ${{ vars.VERBA_SERVER || 'https://verba-amicorum.quietletterbox.workers.dev' }}
       - name: Package
         run: |
-          mkdir -p dist/postbox
-          cp -a app/build/linux/x64/release/bundle/. dist/postbox/
-          cp packaging/linux/install.sh packaging/linux/uninstall.sh dist/postbox/
-          tar -czf dist/postbox-linux-x64.tar.gz -C dist postbox
-          (cd dist && sha256sum postbox-linux-x64.tar.gz > postbox-linux-x64.tar.gz.sha256)
+          mkdir -p dist/verba-amicorum
+          cp -a app/build/linux/x64/release/bundle/. dist/verba-amicorum/
+          cp packaging/linux/install.sh packaging/linux/uninstall.sh dist/verba-amicorum/
+          tar -czf dist/verba-amicorum-linux-x64.tar.gz -C dist verba-amicorum
+          (cd dist && sha256sum verba-amicorum-linux-x64.tar.gz > verba-amicorum-linux-x64.tar.gz.sha256)
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/postbox-linux-x64.tar.gz dist/postbox-linux-x64.tar.gz.sha256 \
-            --title "Postbox ${GITHUB_REF_NAME#v}" --generate-notes
+          gh release create "$GITHUB_REF_NAME" dist/verba-amicorum-linux-x64.tar.gz dist/verba-amicorum-linux-x64.tar.gz.sha256 \
+            --title "Verba Amicorum ${GITHUB_REF_NAME#v}" --generate-notes

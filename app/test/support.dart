@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:postbox/core/crypto.dart';
-import 'package:postbox/core/storage.dart';
+import 'package:verba_amicorum/core/crypto.dart';
+import 'package:verba_amicorum/core/storage.dart';
 
 /// A letter made by the website's code for [vectorAccount]'s key (see tools/gen-test-vector.mjs).
 final vector = jsonDecode(File('test/fixtures/vector.json').readAsStringSync()) as Map<String, dynamic>;
@@ -12,7 +12,7 @@ final vector = jsonDecode(File('test/fixtures/vector.json').readAsStringSync()) 
 const goodInvite = 'GOOD-CODE-0001';
 
 Future<Account> vectorAccount() async => Account(
-  serverUrl: 'https://postbox.test',
+  serverUrl: 'https://verba-amicorum.test',
   id: 'abcdefghjkmn',
   token: 'secret-token',
   keys: await LetterCrypto.fromPrivateKey(b64Decode(vector['privateKey'] as String)),

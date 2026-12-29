@@ -6,8 +6,8 @@ import 'package:http/http.dart' as http;
 
 import 'profile.dart';
 
-const releaseRepo = 'puzzle4286-svg/postbox';
-const _assetName = 'postbox-linux-x64.tar.gz';
+const releaseRepo = 'puzzle4286-svg/verba-amicorum';
+const _assetName = 'verba-amicorum-linux-x64.tar.gz';
 const _maxBytes = 200 * 1024 * 1024;
 
 class UpdateInfo {
@@ -41,7 +41,7 @@ class Updater {
   /// Only a copy put there by the install script (it leaves a marker file) updates itself:
   /// never a `flutter run` build, a source checkout, or the Dev app.
   bool get canSelfUpdate =>
-      Platform.isLinux && !isDevProfile && File('${installDir.path}/.postbox-install').existsSync();
+      Platform.isLinux && !isDevProfile && File('${installDir.path}/.verba-amicorum-install').existsSync();
 
   /// "1.10.0" > "1.9.2". Ignores a leading v and anything after a dash or plus.
   static bool isNewer(String candidate, String current) {
@@ -68,7 +68,7 @@ class Updater {
     final res = await _http
         .get(
           Uri.https('api.github.com', '/repos/$repo/releases/latest'),
-          headers: {'accept': 'application/vnd.github+json', 'user-agent': 'postbox-updater'},
+          headers: {'accept': 'application/vnd.github+json', 'user-agent': 'verba-amicorum-updater'},
         )
         .timeout(const Duration(seconds: 15));
     if (res.statusCode == 404) return null; // no release yet
@@ -118,11 +118,11 @@ class Updater {
       final out = Directory('${work.path}/new')..createSync();
       final r = await Process.run('tar', ['-xzf', tarFile.path, '-C', out.path, '--strip-components=1', '--no-same-owner']);
       if (r.exitCode != 0) throw UpdateException('Could not unpack the update.');
-      if (!File('${out.path}/postbox').existsSync() || !Directory('${out.path}/data/flutter_assets').existsSync()) {
-        throw UpdateException('The update is not a Postbox build.');
+      if (!File('${out.path}/verba-amicorum').existsSync() || !Directory('${out.path}/data/flutter_assets').existsSync()) {
+        throw UpdateException('The update is not a Verba Amicorum build.');
       }
-      File('${out.path}/.postbox-install').writeAsStringSync(info.version);
-      await Process.run('chmod', ['755', '${out.path}/postbox']);
+      File('${out.path}/.verba-amicorum-install').writeAsStringSync(info.version);
+      await Process.run('chmod', ['755', '${out.path}/verba-amicorum']);
 
       // Swap by renaming: the running program keeps its old files until it exits.
       final old = Directory('$dir.old');
@@ -134,7 +134,7 @@ class Updater {
         await old.rename(dir); // put the old version back
         rethrow;
       }
-      return '$dir/postbox';
+      return '$dir/verba-amicorum';
     } finally {
       if (await work.exists()) await work.delete(recursive: true);
     }
@@ -147,7 +147,7 @@ class Updater {
   }
 
   Future<List<int>> _download(Uri url) async {
-    final req = http.Request('GET', url)..headers['user-agent'] = 'postbox-updater';
+    final req = http.Request('GET', url)..headers['user-agent'] = 'verba-amicorum-updater';
     final res = await _http.send(req).timeout(const Duration(seconds: 30));
     if (res.statusCode != 200) throw UpdateException('Download failed (${res.statusCode}).');
     final bytes = <int>[];

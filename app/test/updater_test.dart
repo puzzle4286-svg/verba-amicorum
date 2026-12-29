@@ -5,7 +5,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:postbox/core/updater.dart';
+import 'package:verba_amicorum/core/updater.dart';
 
 Future<String> sha(List<int> b) async =>
     (await Sha256().hash(b)).bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
@@ -23,8 +23,8 @@ void main() {
     'tag_name': tag,
     'assets': assets
         ? [
-            {'name': 'postbox-linux-x64.tar.gz', 'browser_download_url': 'https://$host/r/postbox-linux-x64.tar.gz'},
-            {'name': 'postbox-linux-x64.tar.gz.sha256', 'browser_download_url': 'https://$host/r/postbox-linux-x64.tar.gz.sha256'},
+            {'name': 'verba-amicorum-linux-x64.tar.gz', 'browser_download_url': 'https://$host/r/verba-amicorum-linux-x64.tar.gz'},
+            {'name': 'verba-amicorum-linux-x64.tar.gz.sha256', 'browser_download_url': 'https://$host/r/verba-amicorum-linux-x64.tar.gz.sha256'},
           ]
         : [],
   });
@@ -32,15 +32,15 @@ void main() {
   Updater updater(http.Client c, Directory install) => Updater(client: c, installDir: install);
 
   Future<Directory> fakeInstall(Directory root, String version) async {
-    final d = Directory('${root.path}/postbox')..createSync();
-    File('${d.path}/postbox').writeAsStringSync('old binary $version');
-    File('${d.path}/.postbox-install').writeAsStringSync(version);
+    final d = Directory('${root.path}/verba-amicorum')..createSync();
+    File('${d.path}/verba-amicorum').writeAsStringSync('old binary $version');
+    File('${d.path}/.verba-amicorum-install').writeAsStringSync(version);
     Directory('${d.path}/data/flutter_assets').createSync(recursive: true);
     return d;
   }
 
   test('check: finds a newer release, ignores same, missing, and untrusted hosts', () async {
-    final root = await Directory.systemTemp.createTemp('postbox-upd');
+    final root = await Directory.systemTemp.createTemp('verba-amicorum-upd');
     addTearDown(() => root.delete(recursive: true));
     final dir = await fakeInstall(root, '0.2.0');
 
@@ -55,33 +55,33 @@ void main() {
   });
 
   test('only an installed copy (with the marker) can update itself', () async {
-    final root = await Directory.systemTemp.createTemp('postbox-upd');
+    final root = await Directory.systemTemp.createTemp('verba-amicorum-upd');
     addTearDown(() => root.delete(recursive: true));
     final dir = await fakeInstall(root, '0.2.0');
     expect(updater(MockClient((_) async => http.Response('', 500)), dir).canSelfUpdate, isTrue);
-    File('${dir.path}/.postbox-install').deleteSync();
+    File('${dir.path}/.verba-amicorum-install').deleteSync();
     expect(updater(MockClient((_) async => http.Response('', 500)), dir).canSelfUpdate, isFalse);
   });
 
   Future<List<int>> buildTar(Directory root, String version) async {
-    final src = Directory('${root.path}/src/postbox')..createSync(recursive: true);
-    File('${src.path}/postbox').writeAsStringSync('new binary $version');
+    final src = Directory('${root.path}/src/verba-amicorum')..createSync(recursive: true);
+    File('${src.path}/verba-amicorum').writeAsStringSync('new binary $version');
     Directory('${src.path}/data/flutter_assets').createSync(recursive: true);
     File('${src.path}/data/flutter_assets/a').writeAsStringSync('asset');
     final out = '${root.path}/pkg.tar.gz';
-    final r = await Process.run('tar', ['-czf', out, '-C', '${root.path}/src', 'postbox']);
+    final r = await Process.run('tar', ['-czf', out, '-C', '${root.path}/src', 'verba-amicorum']);
     expect(r.exitCode, 0);
     return File(out).readAsBytesSync();
   }
 
   test('install: verifies, swaps the program, keeps data outside the install folder', () async {
-    final root = await Directory.systemTemp.createTemp('postbox-upd');
+    final root = await Directory.systemTemp.createTemp('verba-amicorum-upd');
     addTearDown(() => root.delete(recursive: true));
     final dir = await fakeInstall(root, '0.2.0');
     final data = File('${root.path}/user-data.json')..writeAsStringSync('my letters'); // lives elsewhere
     final tar = await buildTar(root, '0.3.0');
     final client = MockClient.streaming((req, _) async {
-      final bytes = req.url.path.endsWith('.sha256') ? utf8.encode('${await sha(tar)}  postbox-linux-x64.tar.gz\n') : tar;
+      final bytes = req.url.path.endsWith('.sha256') ? utf8.encode('${await sha(tar)}  verba-amicorum-linux-x64.tar.gz\n') : tar;
       return http.StreamedResponse(Stream.value(bytes), 200);
     });
     final u = updater(client, dir);
@@ -89,10 +89,10 @@ void main() {
 
     final exe = await u.install(info);
 
-    expect(exe, '${dir.path}/postbox');
+    expect(exe, '${dir.path}/verba-amicorum');
     expect(File(exe).readAsStringSync(), 'new binary 0.3.0');
-    expect(File('${dir.path}/.postbox-install').readAsStringSync(), '0.3.0');
-    expect(File('${dir.path}.old/postbox').readAsStringSync(), 'old binary 0.2.0');
+    expect(File('${dir.path}/.verba-amicorum-install').readAsStringSync(), '0.3.0');
+    expect(File('${dir.path}.old/verba-amicorum').readAsStringSync(), 'old binary 0.2.0');
     expect(data.readAsStringSync(), 'my letters');
     expect(Directory('${dir.path}.update').existsSync(), isFalse);
 
@@ -101,7 +101,7 @@ void main() {
   });
 
   test('install: a wrong checksum changes nothing', () async {
-    final root = await Directory.systemTemp.createTemp('postbox-upd');
+    final root = await Directory.systemTemp.createTemp('verba-amicorum-upd');
     addTearDown(() => root.delete(recursive: true));
     final dir = await fakeInstall(root, '0.2.0');
     final tar = await buildTar(root, '0.3.0');
@@ -112,12 +112,12 @@ void main() {
     final info = (await updater(MockClient((_) async => http.Response(release('v0.3.0'), 200)), dir).check('0.2.0'))!;
 
     await expectLater(updater(client, dir).install(info), throwsA(isA<UpdateException>()));
-    expect(File('${dir.path}/postbox').readAsStringSync(), 'old binary 0.2.0');
+    expect(File('${dir.path}/verba-amicorum').readAsStringSync(), 'old binary 0.2.0');
     expect(Directory('${dir.path}.old').existsSync(), isFalse);
   });
 
-  test('install: refuses a tarball that is not a Postbox build', () async {
-    final root = await Directory.systemTemp.createTemp('postbox-upd');
+  test('install: refuses a tarball that is not a Verba Amicorum build', () async {
+    final root = await Directory.systemTemp.createTemp('verba-amicorum-upd');
     addTearDown(() => root.delete(recursive: true));
     final dir = await fakeInstall(root, '0.2.0');
     final junk = Directory('${root.path}/src/other')..createSync(recursive: true);
@@ -130,6 +130,6 @@ void main() {
     });
     final info = (await updater(MockClient((_) async => http.Response(release('v0.3.0'), 200)), dir).check('0.2.0'))!;
     await expectLater(updater(client, dir).install(info), throwsA(isA<UpdateException>()));
-    expect(File('${dir.path}/postbox').readAsStringSync(), 'old binary 0.2.0');
+    expect(File('${dir.path}/verba-amicorum').readAsStringSync(), 'old binary 0.2.0');
   });
 }

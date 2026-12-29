@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postbox/core/controller.dart';
-import 'package:postbox/core/crypto.dart';
-import 'package:postbox/core/export.dart';
-import 'package:postbox/core/storage.dart';
-import 'package:postbox/core/version.dart';
+import 'package:verba_amicorum/core/controller.dart';
+import 'package:verba_amicorum/core/crypto.dart';
+import 'package:verba_amicorum/core/export.dart';
+import 'package:verba_amicorum/core/storage.dart';
+import 'package:verba_amicorum/core/version.dart';
 
 void main() {
   final now = DateTime.utc(2026, 12, 29, 10);
@@ -49,12 +49,12 @@ void main() {
   });
 
   test('writeExport saves a file and never overwrites an earlier one', () async {
-    final dir = await Directory.systemTemp.createTemp('postbox-export');
+    final dir = await Directory.systemTemp.createTemp('verba-amicorum-export');
     addTearDown(() => dir.delete(recursive: true));
     final a = await writeExport('one', now: now, dir: dir);
     final b = await writeExport('two', now: now, dir: dir);
-    expect(a.path.endsWith('postbox-export-2026-12-29.csv'), isTrue);
-    expect(b.path.endsWith('postbox-export-2026-12-29-2.csv'), isTrue);
+    expect(a.path.endsWith('verba-amicorum-export-2026-12-29.csv'), isTrue);
+    expect(b.path.endsWith('verba-amicorum-export-2026-12-29-2.csv'), isTrue);
     expect(a.readAsStringSync(), 'one');
   });
 

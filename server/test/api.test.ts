@@ -215,7 +215,7 @@ describe("abuse protection", () => {
     expect(cross.status).toBe(403);
     expect(await err(cross)).toBe("bad_origin");
     expect((await post("/api/mailboxes", body, { headers: { "content-type": "text/plain" } })).status).toBe(415);
-    expect((await post("/api/mailboxes", body, { headers: { origin: "https://postbox.test" } })).status).toBe(201);
+    expect((await post("/api/mailboxes", body, { headers: { origin: "https://verba-amicorum.test" } })).status).toBe(201);
   });
 
   it("treats a whole IPv6 /64 as one client", async () => {

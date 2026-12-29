@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "dev.postbox" "\0"
-            VALUE "FileDescription", "postbox" "\0"
+            VALUE "CompanyName", "dev.verba" "\0"
+            VALUE "FileDescription", "verba-amicorum" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "postbox" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 dev.postbox. All rights reserved." "\0"
-            VALUE "OriginalFilename", "postbox.exe" "\0"
-            VALUE "ProductName", "postbox" "\0"
+            VALUE "InternalName", "verba-amicorum" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 dev.verba. All rights reserved." "\0"
+            VALUE "OriginalFilename", "verba-amicorum.exe" "\0"
+            VALUE "ProductName", "verba-amicorum" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

@@ -29,7 +29,7 @@ const codes = Array.from({ length: count }, makeCode);
 const expires = Date.now() + days * 86_400_000;
 const sql = `INSERT INTO invites (code_hash, expires_at) VALUES ${codes.map((c) => `('${hash(c)}', ${expires})`).join(", ")}`;
 
-execFileSync("npx", ["wrangler", "d1", "execute", "postbox", local ? "--local" : "--remote", "--command", sql], {
+execFileSync("npx", ["wrangler", "d1", "execute", "verba-amicorum", local ? "--local" : "--remote", "--command", sql], {
   stdio: ["ignore", "ignore", "inherit"],
 });
 

@@ -52,7 +52,7 @@ Future<File> writeExport(String csv, {required DateTime now, Directory? dir}) as
       dir ?? await getDownloadsDirectory() ?? Directory(Platform.environment['HOME'] ?? Directory.current.path);
   await target.create(recursive: true);
   String two(int n) => n.toString().padLeft(2, '0');
-  final name = 'postbox-export-${now.year}-${two(now.month)}-${two(now.day)}';
+  final name = 'verba-amicorum-export-${now.year}-${two(now.month)}-${two(now.day)}';
   var f = File('${target.path}/$name.csv');
   for (var i = 2; await f.exists(); i++) {
     f = File('${target.path}/$name-$i.csv'); // never overwrite an earlier export

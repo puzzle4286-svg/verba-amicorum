@@ -162,7 +162,7 @@ class AppController extends ChangeNotifier {
   Future<void> createMailbox(String serverInput, {required String inviteCode}) => _guard(() async {
     final server = normalizeServerUrl(serverInput);
     if (server == null) {
-      error = 'Enter a server address like https://postbox.example.workers.dev';
+      error = 'Enter a server address like https://verba-amicorum.example.workers.dev';
       return;
     }
     if (inviteCode.trim().isEmpty) {

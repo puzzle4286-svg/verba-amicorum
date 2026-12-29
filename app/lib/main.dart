@@ -16,7 +16,7 @@ Future<void> main() async {
   final AppController controller;
   if (isDevProfile) {
     // Dev app: separate data file, offline demo mailbox, fresh sample letters each start.
-    final storage = FileStorage(fileName: 'postbox-dev.json');
+    final storage = FileStorage(fileName: 'verba-amicorum-dev.json');
     final old = await storage.load();
     await storage.save(await demoData(old.settings, DateTime.now()));
     controller = AppController(storage, httpClient: demoClient());
@@ -24,11 +24,11 @@ Future<void> main() async {
     controller = AppController(FileStorage(), updater: Updater());
   }
   await controller.init();
-  runApp(PostboxApp(controller: controller));
+  runApp(VerbaApp(controller: controller));
 }
 
-class PostboxApp extends StatelessWidget {
-  const PostboxApp({super.key, required this.controller});
+class VerbaApp extends StatelessWidget {
+  const VerbaApp({super.key, required this.controller});
 
   final AppController controller;
 
@@ -40,7 +40,7 @@ class PostboxApp extends StatelessWidget {
         final s = controller.settings;
         final filter = styleFilter(s.style);
         return MaterialApp(
-          title: isDevProfile ? 'Postbox Dev' : 'Postbox',
+          title: isDevProfile ? 'Verba Amicorum Dev' : 'Verba Amicorum',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(s.appearance, s.accent, style: s.style),
           scrollBehavior: const MaterialScrollBehavior().copyWith(

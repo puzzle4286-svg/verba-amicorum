@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/controller.dart';
 import 'common.dart';
 
-/// Default server baked in at build time: `--dart-define=POSTBOX_SERVER=https://…`.
-const defaultServer = String.fromEnvironment('POSTBOX_SERVER');
+/// Default server baked in at build time: `--dart-define=VERBA_SERVER=https://…`.
+const defaultServer = String.fromEnvironment('VERBA_SERVER');
 
 /// First run: pick a server, create a mailbox (or restore one).
 class SetupScreen extends StatefulWidget {
@@ -84,7 +84,7 @@ class _SetupScreenState extends State<SetupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Postbox', style: text.headlineSmall?.copyWith(color: scheme.primary)),
+                  Text('Verba Amicorum', style: text.headlineSmall?.copyWith(color: scheme.primary)),
                   const SizedBox(height: 8),
                   Text(
                     'Get a private code and link. People can leave you a short letter, '
@@ -98,7 +98,7 @@ class _SetupScreenState extends State<SetupScreen> {
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
                       labelText: 'Server',
-                      hintText: 'e.g. https://postbox.you.workers.dev',
+                      hintText: 'e.g. https://verba-amicorum.you.workers.dev',
                     ),
                   ),
                   const SizedBox(height: 8),

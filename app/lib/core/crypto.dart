@@ -31,7 +31,7 @@ class LetterCrypto {
   static final _x25519 = X25519();
   static final _gcm = AesGcm.with256bits();
   static final _hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
-  static const _info = 'postbox-v1';
+  static const _info = 'verba-v1';
   static const _macLength = 16;
 
   static Future<KeyMaterial> generateKeyPair() async {

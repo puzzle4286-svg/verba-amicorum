@@ -336,7 +336,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.info_outline),
-              title: const Text('Postbox'),
+              title: const Text('Verba Amicorum'),
               subtitle: const Text(
                 'Version $appVersion\nLetters are encrypted before they leave the sender. '
                 'The server deletes each one once this device has saved it.',

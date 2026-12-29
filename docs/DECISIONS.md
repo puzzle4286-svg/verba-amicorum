@@ -34,7 +34,7 @@ Deviations from the house UI guide and other choices worth remembering.
   usable codes.
 - **Updates from GitHub Releases, in place.** The app downloads the release tarball, checks its SHA-256
   against the file published next to it, and swaps the install folder by renaming. User data lives in the
-  app's data folder (`dev.postbox.postbox`), so an update never touches it. Only copies made by the install
+  app's data folder (`dev.verba.amicorum`), so an update never touches it. Only copies made by the install
   script (they carry a marker file) update themselves, never a source checkout or the Dev app. The app id
   must never change, or the data folder (and every user's letters) would move.
 - **CSV export neutralises formulas.** Letters come from strangers; cells starting with `= + - @` are

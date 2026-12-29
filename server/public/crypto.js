@@ -7,7 +7,7 @@
 export const MAX_MESSAGE = 50;
 export const MAX_NAME = 15;
 export const PLAINTEXT_BYTES = 512; // letters are padded to this size
-const INFO = new TextEncoder().encode("postbox-v1");
+const INFO = new TextEncoder().encode("verba-v1");
 
 export function b64urlEncode(bytes) {
   let s = "";

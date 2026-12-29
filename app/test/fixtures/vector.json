@@ -1,12 +1,12 @@
 {
-  "privateKey": "ANl40zL6-zTylvzdo_mgzIaWgJPsb_qIeFWHc0WK52E",
-  "publicKey": "iD3YhXn2zhxH_J6BwhFL2_aGV57aqBsjUlAzALrBkh0",
+  "privateKey": "iBO2K3SDH7Zwsp3qi_oIqC0jruG_6ungr0_RhzLHY1A",
+  "publicKey": "Yuf9bghpu8hsXvkQoMTxEOxnQQcneeRaKhO1APkXwFE",
   "message": "Hello from the browser ✉️",
   "name": "Zoë",
   "letter": {
     "v": 1,
-    "epk": "5HWvsrqoNX7He4xJzVFI_zaFxZXC19_8Dbf-zUmqDF0",
-    "n": "11I2-KVEOTy_kras",
-    "ct": "rCw-Yr583Lt_fYozZYSRQ5sRcPhIdSXCn9zkQmBky_A5dBMVm5MlgNwo-KxmOGalDCkiLzrfR8whN8EH2wZqxHpzMLEwfCKb9VbzL29fJ4RSX0XN2OWp0tguB02IgNDx3igSzJpRmBPKTbrR3e1NX56UvpnKbfE52AioYZW7kHDQ0WcHOko936fgZNTWIrYEUg9CK_DiarkP_hXpZCFWNPRpORdyL9A-ZWKOmlU1qr1APcOmaKckSWT2dmLyna38__7wip21iAM3ErH9I1gdKTzMapQwbnW01jnSMaMchNvJj3xA_DAJ-vpwOckwsiAqTCB_X1nwoxYxrBhpLvn2ZH4w0J7mDioZfLOX_xtq3WrIdVczGgGGdPwsRlP_Hgzva7EvLoDnjoFpM5yKJT7ZQnwesk9F5T9SFAp6GMd6bN_z4fPptWgwtQ195zzDvHKdFf12sedcLsiKqQi3n5jTZaJT2YRgM0vx8PJryltkshJw1ZfEMsbCeE-h6GF-fzK_ssTp1DsEXclBWL8F2Vd7EqJ4KTLLk0SXNMsNYlShqeTNRVZebT4uBY-D_PW8UaLYh25q70FBFGDxLodIoAF2gPvwSWPX0byMjCRlDhXDRfeQObsl2o35z5juz6kODRHuNIoC3KVDZe3zu-wEl1WFzN8CSWzn3QRnvrP6qDCYlcwJdljrczQSQuU2Vi4XsUqs"
+    "epk": "rJDLlrOdu01tMdmc0yGqys5WHooZ9zpdYzU5BOfAvCA",
+    "n": "lDQd4ZIzwpt9ovKt",
+    "ct": "XkzDg9m8PYSkq20u-Vzi2Yh5jQ7-gqsudaguypczd_htuKpbo4bzbR4nlVlR0a_4kIwBmnmAGBpvymTqjtFecGNP2kK2J6cfIy8ivyakkw3res-opd3FGpkhoT1AAxbrciwpH9jAWg5KvtjR3enLmtxZ8sCX2yiDSi-1oEZ2AP-wMnRNAzQ_wqOtg3mcNGQUvPVnbu9J4zjfZ7znTJFYYg4hHoNkNxdFq-knuzfcV65I-F5EiMI4JZS9ADpK6qixWT8RBs6qzya5uTu0kjGTEwnlHEPFW8RDUnr38J3oz8K0ewhuOJSOMksJyHpBvVfxLlalZBJjBL89TR0hC8IeOwWhfVNez64vMJMMAccLFoZIKhjA1BNarrxcBcRysHc9Uw4oBVZKSzkz6sSoAq9RoO2L3WgX95x4RIk4yv2soORBVn4QWjND4WtSFAWMeOr55Bpj_3-2BnZmpf0LF_g4YiEwPX-AV09n7P3LfXwr0xohSJj5_AjLwkGVmDbBT3W7VEL5p9oNoAMypViandlWDJiaH4ESgdujlxtqgI1NGfQzNCMu07qpSd9RiyMUhYFzVEKSDHOlHkmfIh3yh1HI41EwGLRv0OOjAEKYScaCz7v5h3KXGafUXWEtQHaWNhX_39u8Q0C5Q9sc-Rm7kZniNZfgkzr2gytcJ5dNBgtIgHCOE9ZY6tfYprYyWMiPFKLN"
   }
 }

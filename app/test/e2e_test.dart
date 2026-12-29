@@ -1,16 +1,16 @@
 // End-to-end against a real (local) Worker:
 //   cd server && cp .dev.vars.example .dev.vars && npm run dev     # in one terminal
-//   cd app && POSTBOX_E2E_SERVER=http://localhost:8787 flutter test test/e2e_test.dart
+//   cd app && VERBA_E2E_SERVER=http://localhost:8787 flutter test test/e2e_test.dart
 // An invite is made with the admin script, a letter is sent by the website's own crypto code
 // (via Node), then opened and saved here.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:postbox/core/controller.dart';
-import 'package:postbox/core/storage.dart';
+import 'package:verba_amicorum/core/controller.dart';
+import 'package:verba_amicorum/core/storage.dart';
 
 void main() {
-  final server = Platform.environment['POSTBOX_E2E_SERVER'];
+  final server = Platform.environment['VERBA_E2E_SERVER'];
 
   Future<String> newInvite() async {
     final r = await Process.run('node', ['scripts/invite.mjs', '1', '--local'], workingDirectory: '../server');
@@ -69,5 +69,5 @@ void main() {
     expect(c.status!.pending, 0);
     expect(c.account!.id, isNot(id));
     expect(await send('to the old code', ''), isNot(0));
-  }, skip: server == null ? 'set POSTBOX_E2E_SERVER to run' : false);
+  }, skip: server == null ? 'set VERBA_E2E_SERVER to run' : false);
 }

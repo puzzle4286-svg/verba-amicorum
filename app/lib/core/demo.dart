@@ -29,7 +29,7 @@ http.Client demoClient() => MockClient((req) async {
 Future<StoredData> demoData(AppSettings settings, DateTime now) async {
   final keys = await LetterCrypto.generateKeyPair();
   final account = Account(
-    serverUrl: 'https://demo.postbox.test',
+    serverUrl: 'https://demo.verba-amicorum.test',
     id: 'demomailbox1',
     token: 'demo',
     keys: keys,

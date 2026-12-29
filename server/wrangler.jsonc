@@ -1,6 +1,6 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "postbox",
+	"name": "verba-amicorum",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-08-01",
 	// The website (public/) and the API (/api/*) are served by this one Worker.
@@ -15,8 +15,8 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "postbox",
-			"database_id": "046e4b75-7a34-4140-abf8-63692b8155c5",
+			"database_name": "verba-amicorum",
+			"database_id": "faa063d7-a4e4-4924-801f-2a4e69246d04",
 			"migrations_dir": "migrations"
 		}
 	],
@@ -26,7 +26,7 @@
 		// A letter nobody collects is deleted after this many days.
 		"LETTER_TTL_DAYS": "30",
 		// Public Turnstile site key. Replace with yours (see README); the secret is a Worker secret.
-		"TURNSTILE_SITE_KEY": "0x4AAAAAAHG1LXvYSdKk-PVo"
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAHIW8dk2rf93fzZt"
 	},
 	// Daily housekeeping: expired invites, rate-limit counters, uncollected letters.
 	"triggers": { "crons": ["23 3 * * *"] }
