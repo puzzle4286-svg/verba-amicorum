@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like v0.3.0 (it must match `version:` in app/pubspec.yaml) to publish a Linux build.
-# The app's built-in updater looks for the two files uploaded here.
+# The app's built-in updater uses the tarball and checksum; install.sh is the one-line installer.
 on:
   push:
     tags: ["v*"]
@@ -39,12 +39,13 @@ jobs:
         run: |
           mkdir -p dist/verba-amicorum
           cp -a app/build/linux/x64/release/bundle/. dist/verba-amicorum/
-          cp packaging/linux/install.sh packaging/linux/uninstall.sh dist/verba-amicorum/
+          cp packaging/linux/install.sh dist/verba-amicorum/
+          cp packaging/linux/install.sh dist/install.sh
           tar -czf dist/verba-amicorum-linux-x64.tar.gz -C dist verba-amicorum
           (cd dist && sha256sum verba-amicorum-linux-x64.tar.gz > verba-amicorum-linux-x64.tar.gz.sha256)
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/verba-amicorum-linux-x64.tar.gz dist/verba-amicorum-linux-x64.tar.gz.sha256 \
+          gh release create "$GITHUB_REF_NAME" dist/install.sh dist/verba-amicorum-linux-x64.tar.gz dist/verba-amicorum-linux-x64.tar.gz.sha256 \
             --title "Verba Amicorum ${GITHUB_REF_NAME#v}" --generate-notes

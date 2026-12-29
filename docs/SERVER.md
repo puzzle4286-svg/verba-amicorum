@@ -1,0 +1,67 @@
+# Running your own server
+
+Free-tier Cloudflare Worker + D1. You need a Cloudflare account (email verified), Node 22+ and Flutter
+(the sending website is a Flutter web app that `npm run deploy` builds first).
+
+```bash
+cd server
+npm install
+npx wrangler login
+npx wrangler d1 create verba-amicorum
+```
+
+Put the printed `database_id` in `server/wrangler.jsonc` (answer **n** if Wrangler offers to edit the
+file; the binding is already there). Then:
+
+```bash
+npm run migrate:remote
+```
+
+**Human check (Cloudflare Turnstile, free).** Create a widget for your site's domain, put its public
+site key in `TURNSTILE_SITE_KEY` in `wrangler.jsonc`, and store the secret:
+
+```bash
+npx cf auth login
+npx cf turnstile widgets create --body '{"name":"Verba Amicorum","domains":["verba-amicorum.<you>.workers.dev"],"mode":"managed"}'
+npx wrangler secret put TURNSTILE_SECRET     # paste the "secret" from the output
+npm run deploy
+```
+
+Letters are refused until the secret is set. `deploy` prints your URL. To build the Linux app against
+your server, set the repository variable `VERBA_SERVER` to it.
+
+## Invite codes
+
+Nobody can create a mailbox without a one-time code from you:
+
+```bash
+cd server
+npm run invite                  # one code, valid 30 days
+npm run invite -- 5 --days 7    # five codes, valid 7 days
+```
+
+The code is printed once; the server stores only a hash. It works exactly once. Send it to the person
+with the server address; they enter both on the app's first screen.
+
+**Why strangers cannot make mailboxes.** A code must be in your database, unused and not expired. Codes
+only get there through `npm run invite`, which needs your Cloudflare login, so keep that private. A code
+is 12 random characters (about 60 bits) and each visitor gets 5 wrong tries a day, so guessing is
+hopeless. Publishing this repository changes nothing: no code or secret is in it. Cancel codes you have
+not handed out yet with:
+
+```bash
+cd server && npx wrangler d1 execute verba-amicorum --remote --command "DELETE FROM invites"
+```
+
+Mailboxes that already exist are not affected.
+
+## What the server keeps
+
+Only what it needs, and nothing longer:
+
+- A letter, encrypted, from when it arrives until you open it and the app confirms it saved it. Then it
+  is deleted. Letters nobody collects are deleted after 30 days (`LETTER_TTL_DAYS`).
+- On your mailbox row: public key, hashed token, code, the week's letter count, when you last opened
+  one, and your look (theme, accent, font, background). No sender names, no text, no history.
+- Invite codes, as hashes, until used or expired. Rate-limit counters keyed by a salted hash of the
+  visitor's IP, deleted within two days. A daily job cleans up.

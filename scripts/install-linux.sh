@@ -22,7 +22,7 @@ flutter build linux --release "${DEFINES[@]}"
 
 rm -rf "$DEST" && mkdir -p "$DEST"
 cp -r build/linux/x64/release/bundle/. "$DEST/"
-if [ "$MODE" != dev ]; then echo installed > "$DEST/.verba-amicorum-install"; cp "$ROOT/packaging/linux/uninstall.sh" "$DEST/"; fi
+if [ "$MODE" != dev ]; then echo installed > "$DEST/.verba-amicorum-install"; cp "$ROOT/packaging/linux/install.sh" "$DEST/"; fi
 
 mkdir -p "$HOME/.local/share/applications"
 DESKTOP="$HOME/.local/share/applications/$SLUG.desktop"
