@@ -478,18 +478,13 @@ class UpdateBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 c.update!.apkUrl != null
-                    ? 'Version ${c.update!.version} is available.'
+                    ? 'Version ${c.update!.version} is available. Get it from GitHub or Obtainium.'
                     : 'Version ${c.update!.version} is available. Your letters and settings are kept.',
                 style: theme.textTheme.bodyMedium,
               ),
             ),
             const SizedBox(width: 8),
-            if (c.update!.apkUrl != null)
-              FilledButton(
-                onPressed: c.downloadUpdate,
-                child: const Text('Download'),
-              )
-            else
+            if (c.update!.apkUrl == null)
               FilledButton(
                 onPressed: c.updating ? null : c.installUpdate,
                 child: Text(c.updating ? 'Updating…' : 'Update now'),

@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
@@ -118,18 +117,6 @@ class AppController extends ChangeNotifier {
       if (!silent) error = 'Could not check for updates: $e';
     }
     notifyListeners();
-  }
-
-  /// Android: opens the APK in the browser, which downloads it; the person then installs it themselves.
-  Future<void> downloadUpdate() async {
-    final url = update?.apkUrl;
-    if (url == null) return;
-    try {
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-    } on Object catch (e) {
-      error = 'Could not open the download: $e';
-      notifyListeners();
-    }
   }
 
   /// Downloads the update, swaps it in (your data is not touched) and restarts the app.

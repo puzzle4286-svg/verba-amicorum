@@ -244,7 +244,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     label: f.label,
                     fontFamily: f.family,
                     bg: s.letterBg,
-                    neutral: true,
                     selected: f == s.letterFont,
                     onTap: () => c.updateSettings(s.copyWith(letterFont: f)),
                   ),

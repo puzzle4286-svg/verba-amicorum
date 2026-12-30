@@ -11,9 +11,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ "$MODE" = dev ]; then
   NAME="Verba Amicorum Dev"; SLUG=verba-amicorum-dev; ICON=applications-development
   DEFINES=(--dart-define=VERBA_PROFILE=dev)
+  APPID=dev.verba.amicorum.dev; EXEC="env VERBA_APP_ID=dev.verba.amicorum.dev"
 else
   NAME="Verba Amicorum"; SLUG=verba-amicorum; ICON=mail-unread
   DEFINES=(--dart-define=VERBA_SERVER="$SERVER")
+  APPID=dev.verba.amicorum; EXEC=""
 fi
 DEST="$HOME/.local/share/$SLUG"
 
@@ -31,9 +33,9 @@ cat > "$DESKTOP" <<DEOF
 Type=Application
 Name=$NAME
 Comment=Your private mailbox
-Exec=$DEST/verba-amicorum
+Exec=${EXEC:+$EXEC }$DEST/verba-amicorum
 Path=$DEST
-StartupWMClass=dev.verba.amicorum
+StartupWMClass=$APPID
 Icon=$ICON
 Terminal=false
 Categories=Network;

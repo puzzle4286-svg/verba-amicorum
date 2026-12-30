@@ -446,11 +446,13 @@ class _InviteRow extends StatelessWidget {
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               ),
-            IconButton(
-              tooltip: 'Delete code',
-              icon: Icon(Icons.delete_outline, color: scheme.error),
-              onPressed: onDelete,
-            ),
+            // An activated code is only a record; deleting it would change nothing.
+            if (!used)
+              IconButton(
+                tooltip: 'Delete code',
+                icon: Icon(Icons.delete_outline, color: scheme.error),
+                onPressed: onDelete,
+              ),
           ],
         ),
       ),
