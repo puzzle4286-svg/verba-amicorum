@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/painting.dart' show Color;
 import 'package:path_provider/path_provider.dart';
 
 import '../theme/app_theme.dart';
@@ -107,6 +108,7 @@ class AppSettings {
     this.style = AppStyle.flat,
     this.letterFont = LetterFont.gentium,
     this.letterBg = LetterBg.oldPaper,
+    this.letterInk = LetterInk.auto,
     this.widgetSameLook = true,
     this.widgetFont = LetterFont.gentium,
     this.widgetBg = LetterBg.oldPaper,
@@ -134,6 +136,7 @@ class AppSettings {
       style: pick(AppStyle.values, j?['style'], AppStyle.flat),
       letterFont: pick(LetterFont.values, j?['letterFont'], LetterFont.gentium),
       letterBg: pick(LetterBg.values, j?['letterBg'], LetterBg.oldPaper),
+      letterInk: pick(LetterInk.values, j?['letterInk'], LetterInk.auto),
       widgetSameLook: j?['widgetSameLook'] as bool? ?? true,
       widgetFont: pick(LetterFont.values, j?['widgetFont'], LetterFont.gentium),
       widgetBg: pick(LetterBg.values, j?['widgetBg'], LetterBg.oldPaper),
@@ -153,6 +156,10 @@ class AppSettings {
   final AppStyle style;
   final LetterFont letterFont;
   final LetterBg letterBg;
+  final LetterInk letterInk;
+
+  /// The colour letter text is drawn in.
+  Color get inkColor => letterInk.on(letterBg, Color(accent.seed));
 
   /// Home screen widget (Android). Font and background follow the letters unless [widgetSameLook] is off.
   final bool widgetSameLook;
@@ -175,6 +182,7 @@ class AppSettings {
     AppStyle? style,
     LetterFont? letterFont,
     LetterBg? letterBg,
+    LetterInk? letterInk,
     bool? widgetSameLook,
     LetterFont? widgetFont,
     LetterBg? widgetBg,
@@ -188,6 +196,7 @@ class AppSettings {
     style: style ?? this.style,
     letterFont: letterFont ?? this.letterFont,
     letterBg: letterBg ?? this.letterBg,
+    letterInk: letterInk ?? this.letterInk,
     widgetSameLook: widgetSameLook ?? this.widgetSameLook,
     widgetFont: widgetFont ?? this.widgetFont,
     widgetBg: widgetBg ?? this.widgetBg,
@@ -200,7 +209,7 @@ class AppSettings {
   /// What the sending website shows: appearance, accent, letter font and background.
   /// Compared with what the server was last told, to know when to send it again.
   String get siteLook =>
-      '${appearance.name}|${accent.name}|${letterFont.name}|${letterBg.name}';
+      '${appearance.name}|${accent.name}|${letterFont.name}|${letterBg.name}|${letterInk.name}';
 
   Map<String, dynamic> toJson() => {
     'appearance': appearance.name,
@@ -208,6 +217,7 @@ class AppSettings {
     'style': style.name,
     'letterFont': letterFont.name,
     'letterBg': letterBg.name,
+    'letterInk': letterInk.name,
     'widgetSameLook': widgetSameLook,
     'widgetFont': widgetFont.name,
     'widgetBg': widgetBg.name,

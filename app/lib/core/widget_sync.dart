@@ -14,6 +14,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
 import 'controller.dart';
 import 'letter.dart';
@@ -31,6 +32,8 @@ class WidgetLook {
     required this.lightText,
     required this.textScale,
     required this.showName,
+    required this.ink,
+    required this.grayscale,
   });
 
   factory WidgetLook.of(AppSettings s) => WidgetLook(
@@ -40,6 +43,8 @@ class WidgetLook {
     lightText: s.widgetLightText,
     textScale: s.widgetTextSize.scale,
     showName: s.widgetShowName,
+    ink: s.inkColor,
+    grayscale: s.style.colourless,
   );
 
   final LetterFont font;
@@ -48,6 +53,12 @@ class WidgetLook {
   final bool lightText;
   final double textScale;
   final bool showName;
+
+  /// Text colour on the paper (see [AppSettings.inkColor]).
+  final Color ink;
+
+  /// The app's Grayscale style turns everything grey, so the widget does too.
+  final bool grayscale;
 }
 
 /// Draws the widget: the letter (or [message] null for "No letter yet") on its paper, [width] x
@@ -67,12 +78,28 @@ Future<List<int>> renderWidgetPng({
   canvas.clipRRect(
     RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
   );
-  if (!look.transparent) paintLetterBg(canvas, size, look.bg);
+  if (look.grayscale) {
+    canvas.saveLayer(
+      Offset.zero & size,
+      Paint()..colorFilter = const ColorFilter.matrix(grayscaleMatrix),
+    );
+  }
+  // The paper is drawn in dp, exactly as in the app, then scaled up to pixels.
+  if (!look.transparent) {
+    canvas.save();
+    canvas.scale(density);
+    paintLetterBg(
+      canvas,
+      Size(size.width / density, size.height / density),
+      look.bg,
+    );
+    canvas.restore();
+  }
 
   final ink = look.transparent
       ? (look.lightText ? Colors.white : const Color(0xFF1B1B1B))
-      : look.bg.ink;
-  final soft = look.transparent ? ink.withValues(alpha: 0.75) : look.bg.inkSoft;
+      : look.ink;
+  final soft = softInk(ink);
   final pad = 16 * density;
   final inner = Size(size.width - 2 * pad, size.height - 2 * pad);
   final family = look.font.family;
@@ -116,6 +143,7 @@ Future<List<int>> renderWidgetPng({
     label?.paint(canvas, Offset(pad, top + body.height + 8 * density));
   }
 
+  if (look.grayscale) canvas.restore();
   final image = await recorder.endRecording().toImage(width, height);
   final data = await image.toByteData(format: ui.ImageByteFormat.png);
   return data!.buffer.asUint8List();
@@ -246,7 +274,7 @@ class WidgetPusher {
     final s = _c.settings;
     final sig =
         '${_c.account?.id}|${l?.id}|${l?.content?.message}|${l?.content?.name}|'
-        '${WidgetLook.of(s).font.name}|${WidgetLook.of(s).bg.name}|${s.widgetTransparent}|'
+        '${s.letterInk.name}|${s.style.name}|${WidgetLook.of(s).font.name}|${WidgetLook.of(s).bg.name}|${s.widgetTransparent}|'
         '${s.widgetLightText}|${s.widgetTextSize.name}|${s.widgetShowName}|${dayIndexOf(DateTime.now())}';
     if (sig == _last) return;
     _last = sig;

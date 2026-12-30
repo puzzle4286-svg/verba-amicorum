@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/painting.dart' show Color;
+
 import 'package:http/http.dart' as http;
 
 import '../theme/app_theme.dart';
@@ -24,6 +26,7 @@ class SiteLook {
     this.accent = AccentPalette.teal,
     this.font = LetterFont.gentium,
     this.bg = LetterBg.oldPaper,
+    this.inkMode = LetterInk.auto,
   });
 
   factory SiteLook.fromJson(Object? j) {
@@ -44,6 +47,7 @@ class SiteLook {
       accent: pick(AccentPalette.values, AccentPalette.teal, m['accent']),
       font: pick(LetterFont.values, LetterFont.gentium, m['font']),
       bg: pick(LetterBg.values, LetterBg.oldPaper, m['bg']),
+      inkMode: pick(LetterInk.values, LetterInk.auto, m['ink']),
     );
   }
 
@@ -51,6 +55,11 @@ class SiteLook {
   final AccentPalette accent;
   final LetterFont font;
   final LetterBg bg;
+  final LetterInk inkMode;
+
+  /// Letter text colour, the same as in the owner's app.
+  Color get ink => inkMode.on(bg, Color(accent.seed));
+  Color get inkSoft => softInk(ink);
 }
 
 /// What the server tells a visitor about a mailbox.

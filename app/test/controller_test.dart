@@ -273,7 +273,7 @@ void main() {
 
     await c.syncLook(); // first time: the server has never been told
     expect(styleCalls(), 1);
-    expect(server.style, {'appearance': 'dark', 'accent': 'teal', 'font': 'gentium', 'bg': 'oldPaper'});
+    expect(server.style, {'appearance': 'dark', 'accent': 'teal', 'font': 'gentium', 'bg': 'oldPaper', 'ink': 'auto'});
 
     await c.syncLook(); // nothing changed
     expect(styleCalls(), 1);
@@ -287,7 +287,7 @@ void main() {
     expect(styleCalls(), 1, reason: 'sent when the app closes, not on every click');
     await c.syncLook();
     expect(styleCalls(), 2);
-    expect(server.style, {'appearance': 'light', 'accent': 'rose', 'font': 'typewriter', 'bg': 'ocean'});
+    expect(server.style, {'appearance': 'light', 'accent': 'rose', 'font': 'typewriter', 'bg': 'ocean', 'ink': 'auto'});
   });
 
   test('a look that could not be sent is tried again at the next start', () async {

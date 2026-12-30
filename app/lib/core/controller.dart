@@ -97,6 +97,7 @@ class AppController extends ChangeNotifier {
         accent: settings.accent.name,
         font: settings.letterFont.name,
         bg: settings.letterBg.name,
+        ink: settings.letterInk.name,
       );
       _sentLook = look;
       await _persist();

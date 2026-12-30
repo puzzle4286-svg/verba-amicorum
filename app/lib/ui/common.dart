@@ -26,12 +26,36 @@ void showPendingError(BuildContext context, AppController c) {
   c.clearError();
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
+    ..showSnackBar(_banner(context, msg, Icons.error_outline));
 }
 
 void snack(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(text)));
+  ..showSnackBar(_banner(context, text, Icons.check_circle_outline));
+
+/// Pop-up messages look like the update banner: a card with an icon and the text.
+SnackBar _banner(BuildContext context, String text, IconData icon) {
+  final theme = Theme.of(context);
+  return SnackBar(
+    behavior: SnackBarBehavior.floating,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    padding: EdgeInsets.zero,
+    content: Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          children: [
+            Icon(icon, color: theme.colorScheme.primary),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
 Future<void> copyText(BuildContext context, String text, String done) async {
   await Clipboard.setData(ClipboardData(text: text));

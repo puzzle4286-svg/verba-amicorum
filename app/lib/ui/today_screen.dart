@@ -107,6 +107,7 @@ class TodayScreen extends StatelessWidget {
                   _PastLetters(
                     bg: c.settings.letterBg,
                     font: c.settings.letterFont,
+                    ink: c.settings.inkColor,
                     letters: [
                       for (final l in c.letters)
                         if (l.opened && l != c.today) l,
@@ -195,6 +196,7 @@ class _Hero extends StatelessWidget {
       final name = authorOf(letter);
       final more = controller.waiting.length;
       final bg = controller.settings.letterBg;
+      final ink = controller.settings.inkColor;
       final family = controller.settings.letterFont.family;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,7 +214,7 @@ class _Hero extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: family,
                       fontSize: 15,
-                      color: bg.inkSoft,
+                      color: softInk(ink),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -223,7 +225,7 @@ class _Hero extends StatelessWidget {
                       fontFamily: family,
                       fontSize: 28,
                       height: 1.25,
-                      color: bg.ink,
+                      color: ink,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -232,7 +234,7 @@ class _Hero extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: family,
                       fontSize: 19,
-                      color: bg.inkSoft,
+                      color: softInk(ink),
                     ),
                   ),
                 ],
@@ -358,11 +360,13 @@ class _PastLetters extends StatelessWidget {
     required this.letters,
     required this.bg,
     required this.font,
+    required this.ink,
   });
 
   final List<Letter> letters;
   final LetterBg bg;
   final LetterFont font;
+  final Color ink;
 
   @override
   Widget build(BuildContext context) {
@@ -410,7 +414,7 @@ class _PastLetters extends StatelessWidget {
                           fontFamily: font.family,
                           fontSize: 20,
                           height: 1.2,
-                          color: bg.ink,
+                          color: ink,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -421,7 +425,7 @@ class _PastLetters extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: font.family,
                           fontSize: 14,
-                          color: bg.inkSoft,
+                          color: softInk(ink),
                         ),
                       ),
                     ],

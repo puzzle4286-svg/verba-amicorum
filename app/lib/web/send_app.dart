@@ -150,7 +150,7 @@ class _Paper extends StatelessWidget {
         child: DefaultTextStyle.merge(
           style: TextStyle(
             fontFamily: look.font.family,
-            color: look.bg.ink,
+            color: look.ink,
             fontSize: 18,
             height: 1.4,
           ),
@@ -191,7 +191,7 @@ class _PaperField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = look.bg.ink, soft = look.bg.inkSoft;
+    final ink = look.ink, soft = look.inkSoft;
     final line = UnderlineInputBorder(
       borderSide: BorderSide(color: ink.withValues(alpha: 0.35)),
     );
@@ -278,7 +278,7 @@ class _Note extends StatelessWidget {
             style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          Text(body, style: TextStyle(color: look.bg.inkSoft)),
+          Text(body, style: TextStyle(color: look.inkSoft)),
           if (action != null) ...[const SizedBox(height: 12), action!],
         ],
       ),
@@ -517,7 +517,7 @@ class _MailboxPageState extends State<_MailboxPage> {
               'Check the code and try again. It may have been replaced by its owner.',
           action: TextButton(
             style: TextButton.styleFrom(
-              foregroundColor: look.bg.ink,
+              foregroundColor: look.ink,
               padding: EdgeInsets.zero,
             ),
             onPressed: () => widget.navigate('/'),
@@ -576,7 +576,7 @@ class _MailboxPageState extends State<_MailboxPage> {
                   fontFamily: family,
                   fontSize: 26,
                   height: 1.25,
-                  color: look.bg.ink,
+                  color: look.ink,
                 ),
               ),
               const SizedBox(height: 12),
@@ -585,7 +585,7 @@ class _MailboxPageState extends State<_MailboxPage> {
                 style: TextStyle(
                   fontFamily: family,
                   fontSize: 19,
-                  color: look.bg.inkSoft,
+                  color: look.inkSoft,
                 ),
               ),
             ],

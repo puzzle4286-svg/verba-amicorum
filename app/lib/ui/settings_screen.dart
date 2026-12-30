@@ -271,13 +271,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
               ],
             ),
+            const SizedBox(height: 16),
+            const SettingsSubheading('Font color'),
+            const SizedBox(height: 8),
+            SegmentedButton<LetterInk>(
+              showSelectedIcon: false,
+              segments: [
+                for (final k in LetterInk.values)
+                  ButtonSegment(value: k, label: Text(k.label)),
+              ],
+              selected: {s.letterInk},
+              onSelectionChanged: (v) =>
+                  c.updateSettings(s.copyWith(letterInk: v.first)),
+            ),
             const SizedBox(height: 24),
             if (defaultTargetPlatform == TargetPlatform.android) ...[
-              const SettingsHeading('Home screen widget'),
+              const SettingsHeading('Widget'),
               const SizedBox(height: 4),
-              Text(
-                "Add it from your home screen's widget list. It shows today's letter.",
-                style: muted,
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show who it is from'),
+                value: s.widgetShowName,
+                onChanged: (v) =>
+                    c.updateSettings(s.copyWith(widgetShowName: v)),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -361,13 +377,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 selected: {s.widgetTextSize},
                 onSelectionChanged: (v) =>
                     c.updateSettings(s.copyWith(widgetTextSize: v.first)),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Show who it is from'),
-                value: s.widgetShowName,
-                onChanged: (v) =>
-                    c.updateSettings(s.copyWith(widgetShowName: v)),
               ),
               const SizedBox(height: 16),
             ],

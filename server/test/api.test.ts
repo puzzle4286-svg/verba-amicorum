@@ -89,7 +89,7 @@ describe("the sending website's view", () => {
       count: 0,
       capacity: 7,
       resetsAt: null,
-      style: { appearance: "dark", accent: "teal", font: "gentium", bg: "oldPaper" },
+      style: { appearance: "dark", accent: "teal", font: "gentium", bg: "oldPaper", ink: "auto" },
       turnstileSiteKey: "test-site-key",
     });
     await sendLetter(mb);
@@ -543,9 +543,13 @@ describe("the owner's style", () => {
 
   it("starts as the app defaults and shows what the owner sets on the sending page", async () => {
     const { id, token } = await registerMailbox();
-    expect((await info(id)).style).toEqual({ appearance: "dark", accent: "teal", font: "gentium", bg: "oldPaper" });
+    expect((await info(id)).style).toEqual({ appearance: "dark", accent: "teal", font: "gentium", bg: "oldPaper", ink: "auto" });
     expect((await post("/api/me/style", look, { token })).status).toBe(200);
-    expect((await info(id)).style).toEqual(look);
+    expect((await info(id)).style).toEqual({ ...look, ink: "auto" });
+    expect((await post("/api/me/style", { ...look, ink: "accent" }, { token })).status).toBe(200);
+    expect((await info(id)).style.ink).toBe("accent");
+    expect(await err(await post("/api/me/style", { ...look, ink: "pink" }, { token }))).toBe("bad_style");
+    await post("/api/me/style", look, { token });
   });
 
   it("only accepts known names, and only from the owner", async () => {

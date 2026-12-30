@@ -7,6 +7,7 @@ export const ACCENTS = [
   "green", "lime", "orange", "red", "pink", "brown", "slate",
 ] as const;
 export const FONTS = ["gentium", "libertine", "slanted", "display", "biolinum", "lato", "typewriter"] as const;
+export const INKS = ["auto", "light", "dark", "accent"] as const;
 export const BACKGROUNDS = ["oldPaper", "caramel", "ocean", "grass", "sunset", "midnight", "blossom", "slate"] as const;
 
 export interface Style {
@@ -14,10 +15,11 @@ export interface Style {
   accent: string;
   font: string;
   bg: string;
+  ink: string;
 }
 
 /** Same as the app's defaults. */
-export const DEFAULT_STYLE: Style = { appearance: "dark", accent: "teal", font: "gentium", bg: "oldPaper" };
+export const DEFAULT_STYLE: Style = { appearance: "dark", accent: "teal", font: "gentium", bg: "oldPaper", ink: "auto" };
 
 const pick = (list: readonly string[], v: unknown): string => {
   if (typeof v === "string" && list.includes(v)) return v;
@@ -30,6 +32,8 @@ export function parseStyle(body: Record<string, unknown>): Style {
     accent: pick(ACCENTS, body.accent),
     font: pick(FONTS, body.font),
     bg: pick(BACKGROUNDS, body.bg),
+    // Older apps do not send it.
+    ink: body.ink === undefined ? "auto" : pick(INKS, body.ink),
   };
 }
 

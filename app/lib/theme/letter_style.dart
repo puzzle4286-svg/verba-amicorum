@@ -18,6 +18,28 @@ enum LetterFont {
   final String family;
 }
 
+/// The colour of letter text: the paper's own, always light, always dark, or the accent colour.
+enum LetterInk {
+  auto('Auto'),
+  light('Light'),
+  dark('Dark'),
+  accent('Accent');
+
+  const LetterInk(this.label);
+  final String label;
+
+  /// The text colour on [bg]. [accent] is the app's accent colour.
+  Color on(LetterBg bg, Color accent) => switch (this) {
+    LetterInk.auto => bg.ink,
+    LetterInk.light => const Color(0xFFFAF6EC),
+    LetterInk.dark => const Color(0xFF1E1A14),
+    LetterInk.accent => accent,
+  };
+}
+
+/// The softer text colour (sender, dates) that goes with [ink].
+Color softInk(Color ink) => ink.withValues(alpha: 0.72);
+
 /// What a letter is written on.
 enum LetterBg {
   oldPaper(

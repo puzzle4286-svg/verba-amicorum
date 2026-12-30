@@ -145,11 +145,13 @@ class ApiClient {
     required String accent,
     required String font,
     required String bg,
+    String ink = 'auto',
   }) async => _send('POST', '/api/me/style', {
     'appearance': appearance,
     'accent': accent,
     'font': font,
     'bg': bg,
+    'ink': ink,
   });
 
   /// Tells the server these letters were opened, so your other devices show them as opened too.
