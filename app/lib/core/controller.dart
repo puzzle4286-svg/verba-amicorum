@@ -544,6 +544,7 @@ class AppController extends ChangeNotifier {
     await _api.clearLetters();
     letters = const [];
     await _persist();
+    status = await _api.status(); // the week's count is back to 0
   });
 
   Future<void> resetMailbox() => _guard(() async {

@@ -107,6 +107,7 @@ class FakeServer {
       }(),
       ('POST', '/api/me/clear-letters') => () {
         letters.clear();
+        weekCount = 0;
         return ok({'ok': true});
       }(),
       ('POST', '/api/me/reset') => () {

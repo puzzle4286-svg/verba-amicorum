@@ -294,9 +294,12 @@ async function resetMailbox(env: Env, mb: Mailbox) {
   return json({ id: linkId });
 }
 
-/** Every letter the server holds is deleted. The code stays, and so does this week's count of slots used. */
+/** Every letter the server holds is deleted and this week's count starts over. The code stays. */
 async function clearLetters(env: Env, mb: Mailbox) {
-  await env.DB.prepare("DELETE FROM letters WHERE mailbox_id = ?1").bind(mb.id).run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM letters WHERE mailbox_id = ?1").bind(mb.id),
+    env.DB.prepare("UPDATE mailboxes SET week_count = 0 WHERE id = ?1").bind(mb.id),
+  ]);
   return json({ ok: true });
 }
 
