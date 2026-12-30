@@ -227,7 +227,8 @@ class FileStorage implements Storage {
       'sentLook': data.sentLook,
       'letters': [for (final l in data.letters) l.toJson()],
     }));
-    if (!Platform.isWindows) await Process.run('chmod', ['600', tmp.path]);
+    // The app's own folder on Android is already private to the app.
+    if (!Platform.isWindows && !Platform.isAndroid) await Process.run('chmod', ['600', tmp.path]);
     await tmp.rename(f.path);
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:ui' as ui show AppExitResponse;
 import 'dart:ui' show PointerDeviceKind;
 
@@ -22,7 +24,8 @@ Future<void> main() async {
     await storage.save(await demoData(old.settings, DateTime.now()));
     controller = AppController(storage, httpClient: demoClient());
   } else {
-    controller = AppController(FileStorage(), updater: Updater());
+    // Only the Linux install updates itself. A phone gets new versions by installing the new APK.
+    controller = AppController(FileStorage(), updater: Platform.isLinux ? Updater() : null);
   }
   await controller.init();
   // When the window is closed, tell the server about a changed look before quitting (a few seconds at most).
@@ -31,6 +34,10 @@ Future<void> main() async {
       await controller.syncLook().timeout(const Duration(seconds: 4), onTimeout: () {});
       return ui.AppExitResponse.exit;
     },
+    // On a phone the app is never "closed": tell the server about a changed look when it goes to the
+    // background, and pick up new letters (and a new day) when it comes back.
+    onHide: () => unawaited(controller.syncLook()),
+    onResume: () => unawaited(controller.refresh()),
   );
   runApp(VerbaApp(controller: controller));
 }

@@ -1,8 +1,10 @@
 import 'dart:async';
-import 'dart:io' show Process, ProcessStartMode, exit;
+import 'dart:io' show Platform, Process, ProcessStartMode, exit;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
@@ -137,6 +139,16 @@ class AppController extends ChangeNotifier {
   Future<String?> exportCsv() async {
     try {
       final now = _clock();
+      if (Platform.isAndroid || Platform.isIOS) {
+        // Phones have no Downloads folder to write to: hand the file to the share sheet (save to Files, Drive, ...).
+        final f = await writeExport(
+          buildExportCsv(letters: letters, settings: settings, now: now),
+          now: now,
+          dir: await getTemporaryDirectory(),
+        );
+        await SharePlus.instance.share(ShareParams(files: [XFile(f.path)]));
+        return null;
+      }
       final f = await writeExport(buildExportCsv(letters: letters, settings: settings, now: now), now: now);
       return f.path;
     } on Object catch (e) {
