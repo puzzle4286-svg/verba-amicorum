@@ -633,7 +633,7 @@ class _MailboxPageState extends State<_MailboxPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Leave a short letter. It is locked in your browser and only the owner of this mailbox can read it.',
+          'Leave a short letter. It is encrypted in your browser and only the owner of this mailbox can read it.',
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),

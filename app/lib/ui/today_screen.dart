@@ -285,13 +285,24 @@ class _Hero extends StatelessWidget {
       );
     }
 
+    final link = controller.account?.link;
     return Align(
       alignment: Alignment.topLeft,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(
-          'No letters yet. Share your code from Settings.',
-          style: muted,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('No letters yet.', style: muted),
+            if (link != null) ...[
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: () => copyText(context, link, 'Link copied'),
+                icon: const Icon(Icons.link),
+                label: const Text('Share link'),
+              ),
+            ],
+          ],
         ),
       ),
     );

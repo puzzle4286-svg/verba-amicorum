@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/controller.dart';
+import '../core/storage.dart';
 import '../core/version.dart';
 import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
@@ -270,6 +272,105 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
             const SizedBox(height: 24),
+            if (defaultTargetPlatform == TargetPlatform.android) ...[
+              const SettingsHeading('Home screen widget'),
+              const SizedBox(height: 4),
+              Text(
+                "Add it from your home screen's widget list. It shows today's letter.",
+                style: muted,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Same look as letters'),
+                value: s.widgetSameLook,
+                onChanged: (v) =>
+                    c.updateSettings(s.copyWith(widgetSameLook: v)),
+              ),
+              if (!s.widgetSameLook) ...[
+                ExpandableWrap(
+                  label: 'Widget font',
+                  labelStyle: theme.textTheme.titleSmall?.copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  itemExtent: 172,
+                  selectedIndex: LetterFont.values.indexOf(s.widgetFont),
+                  children: [
+                    for (final f in LetterFont.values)
+                      StylePill(
+                        label: f.label,
+                        fontFamily: f.family,
+                        bg: s.widgetBg,
+                        selected: f == s.widgetFont,
+                        onTap: () =>
+                            c.updateSettings(s.copyWith(widgetFont: f)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ExpandableWrap(
+                  label: 'Widget background',
+                  labelStyle: theme.textTheme.titleSmall?.copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  itemExtent: 172,
+                  selectedIndex: LetterBg.values.indexOf(s.widgetBg),
+                  children: [
+                    for (final b in LetterBg.values)
+                      StylePill(
+                        label: b.label,
+                        fontFamily: LetterFont.lato.family,
+                        bg: b,
+                        selected: b == s.widgetBg,
+                        onTap: () => c.updateSettings(s.copyWith(widgetBg: b)),
+                      ),
+                  ],
+                ),
+              ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Transparent background'),
+                value: s.widgetTransparent,
+                onChanged: (v) =>
+                    c.updateSettings(s.copyWith(widgetTransparent: v)),
+              ),
+              if (s.widgetTransparent) ...[
+                const SettingsSubheading('Text color'),
+                const SizedBox(height: 8),
+                SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('Light')),
+                    ButtonSegment(value: false, label: Text('Dark')),
+                  ],
+                  selected: {s.widgetLightText},
+                  onSelectionChanged: (v) =>
+                      c.updateSettings(s.copyWith(widgetLightText: v.first)),
+                ),
+                const SizedBox(height: 12),
+              ],
+              const SettingsSubheading('Text size'),
+              const SizedBox(height: 8),
+              SegmentedButton<WidgetTextSize>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final z in WidgetTextSize.values)
+                    ButtonSegment(value: z, label: Text(z.label)),
+                ],
+                selected: {s.widgetTextSize},
+                onSelectionChanged: (v) =>
+                    c.updateSettings(s.copyWith(widgetTextSize: v.first)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Show who it is from'),
+                value: s.widgetShowName,
+                onChanged: (v) =>
+                    c.updateSettings(s.copyWith(widgetShowName: v)),
+              ),
+              const SizedBox(height: 16),
+            ],
             const SettingsHeading('Mailbox'),
             const SizedBox(height: 12),
             _CodeCard(code: a.code, link: a.link, site: a.serverUrl),

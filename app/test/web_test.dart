@@ -223,10 +223,10 @@ void main() {
     expect(find.textContaining('last seen 3 hours ago'), findsOneWidget);
     expect(find.textContaining('Inactive · created 40 days ago'), findsOneWidget);
 
-    // Invite codes: an unused one is shown, a used one shows when it was activated.
+    // Invite codes: only unused ones are listed; an activated one is not shown.
     expect(find.text('ABCD-EFGH-JKMN'), findsOneWidget);
     expect(find.textContaining('Not used yet'), findsOneWidget);
-    expect(find.text('Activated 2027-01-05 14:30'), findsOneWidget);
+    expect(find.textContaining('Activated'), findsNothing);
     await t.tap(find.byType(Switch).first);
     await t.pumpAndSettle();
     expect(given, [{'givenOut': true}]);

@@ -89,6 +89,17 @@ String formatCode(String id) => id.toUpperCase().replaceAllMapped(
   (m) => '${m[1]}-',
 );
 
+/// How big the text on the home screen widget is.
+enum WidgetTextSize {
+  small('Small', 0.8),
+  medium('Medium', 1),
+  large('Large', 1.25);
+
+  const WidgetTextSize(this.label, this.scale);
+  final String label;
+  final double scale;
+}
+
 class AppSettings {
   const AppSettings({
     this.appearance = AppearanceMode.dark,
@@ -96,6 +107,13 @@ class AppSettings {
     this.style = AppStyle.flat,
     this.letterFont = LetterFont.gentium,
     this.letterBg = LetterBg.oldPaper,
+    this.widgetSameLook = true,
+    this.widgetFont = LetterFont.gentium,
+    this.widgetBg = LetterBg.oldPaper,
+    this.widgetTransparent = false,
+    this.widgetLightText = true,
+    this.widgetTextSize = WidgetTextSize.medium,
+    this.widgetShowName = true,
   });
 
   factory AppSettings.fromJson(Map<String, dynamic>? j) {
@@ -116,6 +134,17 @@ class AppSettings {
       style: pick(AppStyle.values, j?['style'], AppStyle.flat),
       letterFont: pick(LetterFont.values, j?['letterFont'], LetterFont.gentium),
       letterBg: pick(LetterBg.values, j?['letterBg'], LetterBg.oldPaper),
+      widgetSameLook: j?['widgetSameLook'] as bool? ?? true,
+      widgetFont: pick(LetterFont.values, j?['widgetFont'], LetterFont.gentium),
+      widgetBg: pick(LetterBg.values, j?['widgetBg'], LetterBg.oldPaper),
+      widgetTransparent: j?['widgetTransparent'] as bool? ?? false,
+      widgetLightText: j?['widgetLightText'] as bool? ?? true,
+      widgetTextSize: pick(
+        WidgetTextSize.values,
+        j?['widgetTextSize'],
+        WidgetTextSize.medium,
+      ),
+      widgetShowName: j?['widgetShowName'] as bool? ?? true,
     );
   }
 
@@ -125,18 +154,47 @@ class AppSettings {
   final LetterFont letterFont;
   final LetterBg letterBg;
 
+  /// Home screen widget (Android). Font and background follow the letters unless [widgetSameLook] is off.
+  final bool widgetSameLook;
+  final LetterFont widgetFont;
+  final LetterBg widgetBg;
+  final bool widgetTransparent;
+
+  /// Text colour on a transparent widget: light or dark.
+  final bool widgetLightText;
+  final WidgetTextSize widgetTextSize;
+  final bool widgetShowName;
+
+  LetterFont get effectiveWidgetFont =>
+      widgetSameLook ? letterFont : widgetFont;
+  LetterBg get effectiveWidgetBg => widgetSameLook ? letterBg : widgetBg;
+
   AppSettings copyWith({
     AppearanceMode? appearance,
     AccentPalette? accent,
     AppStyle? style,
     LetterFont? letterFont,
     LetterBg? letterBg,
+    bool? widgetSameLook,
+    LetterFont? widgetFont,
+    LetterBg? widgetBg,
+    bool? widgetTransparent,
+    bool? widgetLightText,
+    WidgetTextSize? widgetTextSize,
+    bool? widgetShowName,
   }) => AppSettings(
     appearance: appearance ?? this.appearance,
     accent: accent ?? this.accent,
     style: style ?? this.style,
     letterFont: letterFont ?? this.letterFont,
     letterBg: letterBg ?? this.letterBg,
+    widgetSameLook: widgetSameLook ?? this.widgetSameLook,
+    widgetFont: widgetFont ?? this.widgetFont,
+    widgetBg: widgetBg ?? this.widgetBg,
+    widgetTransparent: widgetTransparent ?? this.widgetTransparent,
+    widgetLightText: widgetLightText ?? this.widgetLightText,
+    widgetTextSize: widgetTextSize ?? this.widgetTextSize,
+    widgetShowName: widgetShowName ?? this.widgetShowName,
   );
 
   /// What the sending website shows: appearance, accent, letter font and background.
@@ -150,6 +208,13 @@ class AppSettings {
     'style': style.name,
     'letterFont': letterFont.name,
     'letterBg': letterBg.name,
+    'widgetSameLook': widgetSameLook,
+    'widgetFont': widgetFont.name,
+    'widgetBg': widgetBg.name,
+    'widgetTransparent': widgetTransparent,
+    'widgetLightText': widgetLightText,
+    'widgetTextSize': widgetTextSize.name,
+    'widgetShowName': widgetShowName,
   };
 }
 

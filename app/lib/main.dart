@@ -9,6 +9,7 @@ import 'core/controller.dart';
 import 'core/demo.dart';
 import 'core/profile.dart';
 import 'core/updater.dart';
+import 'core/widget_sync.dart';
 import 'core/storage.dart';
 import 'theme/app_theme.dart';
 import 'ui/home_shell.dart';
@@ -31,6 +32,10 @@ Future<void> main() async {
     );
   }
   await controller.init();
+  if (!isDevProfile && Platform.isAndroid) {
+    WidgetPusher(controller);
+    unawaited(scheduleWidgetRefresh());
+  }
   // When the window is closed, tell the server about a changed look before quitting (a few seconds at most).
   AppLifecycleListener(
     onExitRequested: () async {

@@ -284,7 +284,7 @@ class _AdminPageState extends State<AdminPage> {
   List<AdminInvite> get _sortedInvites {
     int rank(AdminInvite i) =>
         i.usedAt != null ? 2 : (i.expiresAt.isBefore(_now) ? 1 : 0);
-    return [..._invites]..sort((a, b) {
+    return [..._invites.where((i) => i.usedAt == null)]..sort((a, b) {
       final r = rank(a).compareTo(rank(b));
       return r != 0 ? r : b.id.compareTo(a.id);
     });

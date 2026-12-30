@@ -1,0 +1,259 @@
+// The Android home screen widget: shows today's letter on the same paper as the app.
+//
+// The picture is drawn here (the widget cannot use the app's fonts or paper itself) and handed to
+// the native widget, which only has to show it. It works without the app being open: a background
+// job (see [widgetBackgroundTask]) fetches new letters, opens today's, and redraws the widget.
+// At midnight the native side swaps to the "No letter yet" picture until that job has run.
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:home_widget/home_widget.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:workmanager/workmanager.dart';
+
+import '../theme/letter_style.dart';
+import 'controller.dart';
+import 'letter.dart';
+import 'storage.dart';
+
+const _provider = 'dev.verba.amicorum.LetterWidgetProvider';
+const _taskName = 'verba-widget-refresh';
+
+/// What the widget shows, drawn by [renderWidgetPng].
+class WidgetLook {
+  const WidgetLook({
+    required this.font,
+    required this.bg,
+    required this.transparent,
+    required this.lightText,
+    required this.textScale,
+    required this.showName,
+  });
+
+  factory WidgetLook.of(AppSettings s) => WidgetLook(
+    font: s.effectiveWidgetFont,
+    bg: s.effectiveWidgetBg,
+    transparent: s.widgetTransparent,
+    lightText: s.widgetLightText,
+    textScale: s.widgetTextSize.scale,
+    showName: s.widgetShowName,
+  );
+
+  final LetterFont font;
+  final LetterBg bg;
+  final bool transparent;
+  final bool lightText;
+  final double textScale;
+  final bool showName;
+}
+
+/// Draws the widget: the letter (or [message] null for "No letter yet") on its paper, [width] x
+/// [height] pixels. [density] is pixels per dp, so sizes match what the app looks like.
+Future<List<int>> renderWidgetPng({
+  required WidgetLook look,
+  required String? message,
+  required String name,
+  required int width,
+  required int height,
+  required double density,
+}) async {
+  final size = Size(width.toDouble(), height.toDouble());
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final radius = 22 * density;
+  canvas.clipRRect(
+    RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)),
+  );
+  if (!look.transparent) paintLetterBg(canvas, size, look.bg);
+
+  final ink = look.transparent
+      ? (look.lightText ? Colors.white : const Color(0xFF1B1B1B))
+      : look.bg.ink;
+  final soft = look.transparent ? ink.withValues(alpha: 0.75) : look.bg.inkSoft;
+  final pad = 16 * density;
+  final inner = Size(size.width - 2 * pad, size.height - 2 * pad);
+  final family = look.font.family;
+
+  TextPainter text(String s, double sp, Color c, {double h = 1.25}) =>
+      TextPainter(
+        text: TextSpan(
+          text: s,
+          style: TextStyle(
+            fontFamily: family,
+            fontSize: sp * density,
+            height: h,
+            color: c,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: inner.width);
+
+  if (message == null) {
+    final p = text('No letter yet', 20 * look.textScale, soft);
+    p.paint(
+      canvas,
+      Offset((size.width - p.width) / 2, (size.height - p.height) / 2),
+    );
+  } else {
+    final label = look.showName
+        ? text('from $name', 15 * look.textScale, soft, h: 1.2)
+        : null;
+    final room =
+        inner.height - (label == null ? 0 : label.height + 8 * density);
+    // The largest text that fits, never bigger than the app's own 28.
+    var sp = 28 * look.textScale;
+    var body = text(message, sp, ink);
+    while (body.height > room && sp > 9) {
+      sp -= 1;
+      body = text(message, sp, ink);
+    }
+    final used = body.height + (label == null ? 0 : label.height + 8 * density);
+    final top = pad + ((inner.height - used) / 2).clamp(0, double.infinity);
+    body.paint(canvas, Offset(pad, top));
+    label?.paint(canvas, Offset(pad, top + body.height + 8 * density));
+  }
+
+  final image = await recorder.endRecording().toImage(width, height);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  return data!.buffer.asUint8List();
+}
+
+/// Pushes the current look and today's letter to the home screen widget. Android only.
+Future<void> pushWidget(AppController c) async {
+  if (!Platform.isAndroid || c.account == null) return;
+  try {
+    final dir = await getApplicationSupportDirectory();
+    final w = (await HomeWidget.getWidgetData<int>('widgetW') ?? 250).clamp(
+      80,
+      800,
+    );
+    final h = (await HomeWidget.getWidgetData<int>('widgetH') ?? 150).clamp(
+      60,
+      800,
+    );
+    // Enough pixels to look sharp, few enough to stay inside what a widget may carry.
+    var density = 2.6;
+    while (w * density * h * density > 1100000) {
+      density -= 0.2;
+    }
+    final px = (w * density).round(), py = (h * density).round();
+    final look = WidgetLook.of(c.settings);
+    final letter = c.today;
+    final today = letter == null
+        ? null
+        : (letter.content?.message ?? "This letter couldn't be decrypted.");
+    final name = letter == null ? '' : _author(letter);
+
+    Future<String> save(String file, String? message) async {
+      final png = await renderWidgetPng(
+        look: look,
+        message: message,
+        name: name,
+        width: px,
+        height: py,
+        density: density,
+      );
+      final f = File('${dir.path}/$file');
+      await f.writeAsBytes(png, flush: true);
+      return f.path;
+    }
+
+    final empty = await save('widget-empty.png', null);
+    final day = dayIndexOf(DateTime.now());
+    // With no letter today the widget just shows the empty picture for today.
+    final shown = today == null
+        ? empty
+        : await save('widget-letter.png', today);
+    await HomeWidget.saveWidgetData<String>('emptyImage', empty);
+    await HomeWidget.saveWidgetData<String>('letterImage', shown);
+    await HomeWidget.saveWidgetData<int>('letterDay', today == null ? -1 : day);
+    await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
+  } on Object {
+    // The widget is a nicety; never let it break the app.
+  }
+}
+
+String _author(Letter l) {
+  final n = (l.content?.name ?? '').trim();
+  return n.isEmpty ? 'Anonymous' : n;
+}
+
+/// Starts the background refreshes: every few hours, and once shortly after the next midnight.
+Future<void> scheduleWidgetRefresh() async {
+  if (!Platform.isAndroid) return;
+  try {
+    final wm = Workmanager();
+    await wm.initialize(widgetBackgroundTask);
+    await wm.registerPeriodicTask(
+      'verba-widget-periodic',
+      _taskName,
+      frequency: const Duration(hours: 3),
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      constraints: Constraints(networkType: NetworkType.connected),
+    );
+    await _scheduleMidnight(wm);
+  } on Object {
+    // No background refresh: the widget still updates when the app is opened.
+  }
+}
+
+Future<void> _scheduleMidnight(Workmanager wm) async {
+  final now = DateTime.now();
+  final next = DateTime(now.year, now.month, now.day + 1, 0, 5);
+  await wm.registerOneOffTask(
+    'verba-widget-midnight',
+    _taskName,
+    initialDelay: next.difference(now),
+    existingWorkPolicy: ExistingWorkPolicy.replace,
+    constraints: Constraints(networkType: NetworkType.connected),
+  );
+}
+
+/// Runs in the background: looks for today's letter (asking the server if it is not here yet) and
+/// redraws the widget. [AppController.init] already refreshes when there is a mailbox.
+@pragma('vm:entry-point')
+void widgetBackgroundTask() {
+  Workmanager().executeTask((task, input) async {
+    WidgetsFlutterBinding.ensureInitialized();
+    final controller = AppController(FileStorage());
+    try {
+      await controller.init();
+      await pushWidget(controller);
+      await _scheduleMidnight(Workmanager());
+    } finally {
+      controller.dispose();
+    }
+    return true;
+  });
+}
+
+/// Redraws the widget whenever what it shows changes in the running app.
+class WidgetPusher {
+  WidgetPusher(this._c) {
+    _c.addListener(_changed);
+    _changed();
+  }
+
+  final AppController _c;
+  String? _last;
+  Timer? _timer;
+
+  void _changed() {
+    final l = _c.today;
+    final s = _c.settings;
+    final sig =
+        '${_c.account?.id}|${l?.id}|${l?.content?.message}|${l?.content?.name}|'
+        '${WidgetLook.of(s).font.name}|${WidgetLook.of(s).bg.name}|${s.widgetTransparent}|'
+        '${s.widgetLightText}|${s.widgetTextSize.name}|${s.widgetShowName}|${dayIndexOf(DateTime.now())}';
+    if (sig == _last) return;
+    _last = sig;
+    _timer?.cancel();
+    _timer = Timer(
+      const Duration(milliseconds: 600),
+      () => unawaited(pushWidget(_c)),
+    );
+  }
+}

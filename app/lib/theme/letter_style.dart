@@ -310,3 +310,7 @@ class StylePill extends StatelessWidget {
     );
   }
 }
+
+/// Draws [bg] onto a canvas without any widget, for the home screen widget's picture.
+void paintLetterBg(Canvas canvas, Size size, LetterBg bg) =>
+    _BgPainter(bg).paint(canvas, size);
