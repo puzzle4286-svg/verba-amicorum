@@ -269,7 +269,7 @@ class _Hero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Your next letter shows up tomorrow',
+                    'Your next letter shows up ${_when(controller.waiting.first.revealDay)}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -297,7 +297,12 @@ class _Hero extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('No letters yet.', style: muted),
+            Text('No letter today.', style: muted),
+            const SizedBox(height: 4),
+            Text(
+              'Letters people send this week show up next week, one a day.',
+              style: muted,
+            ),
             if (link != null) ...[
               const SizedBox(height: 12),
               FilledButton.tonalIcon(
@@ -375,6 +380,22 @@ class _WeekMeter extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "tomorrow", or the weekday when the next letter is further off.
+String _when(int revealDay) {
+  final diff = revealDay - dayIndexOf(DateTime.now());
+  if (diff <= 1) return 'tomorrow';
+  const days = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  return 'on ${days[dateOfDay(revealDay).weekday - 1]}';
 }
 
 /// A tap target that keeps the pointer cursor and does not change how its child looks.
