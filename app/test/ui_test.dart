@@ -50,7 +50,7 @@ void main() {
 
       // Today's letter shows by itself; there is nothing to press.
       expect(find.text("Open today's letter"), findsNothing);
-      expect(find.text('2 more on the way, one each day.'), findsOneWidget);
+      expect(find.textContaining('more on the way'), findsNothing);
       expect(find.text(vector['message'] as String), findsOneWidget);
       expect(find.text('from ${vector['name']}'), findsOneWidget);
 

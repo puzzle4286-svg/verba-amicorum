@@ -297,7 +297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Same look as letters'),
+                title: const Text('Same look as in-app'),
                 value: s.widgetSameLook,
                 onChanged: (v) =>
                     c.updateSettings(s.copyWith(widgetSameLook: v)),
@@ -343,6 +343,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                const SettingsSubheading('Widget font color'),
+                const SizedBox(height: 8),
+                SegmentedButton<LetterInk>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final k in LetterInk.values)
+                      ButtonSegment(value: k, label: Text(k.label)),
+                  ],
+                  selected: {s.widgetInk},
+                  onSelectionChanged: (v) =>
+                      c.updateSettings(s.copyWith(widgetInk: v.first)),
+                ),
+                const SizedBox(height: 8),
               ],
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
@@ -426,8 +440,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: const Text('Saves your letters and settings.'),
               onTap: () async {
                 final path = await c.exportCsv();
-                if (path != null && context.mounted)
+                if (path != null && context.mounted) {
                   snack(context, 'Saved to $path');
+                }
               },
             ),
             ListTile(

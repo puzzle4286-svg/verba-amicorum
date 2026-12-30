@@ -85,8 +85,9 @@ class LetterCrypto {
         'n': _clean(name, maxName),
       }),
     );
-    if (plain.length > plaintextBytes)
+    if (plain.length > plaintextBytes) {
       throw const FormatException('letter too long');
+    }
     final padded = List<int>.filled(plaintextBytes, 0x20)
       ..setRange(0, plain.length, plain); // spaces; JSON ignores them
     final box = await _gcm.encrypt(padded, secretKey: key);

@@ -7,6 +7,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -17,7 +18,6 @@ import 'package:workmanager/workmanager.dart';
 import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
 import 'controller.dart';
-import 'letter.dart';
 import 'storage.dart';
 
 const _provider = 'dev.verba.amicorum.LetterWidgetProvider';
@@ -43,7 +43,7 @@ class WidgetLook {
     lightText: s.widgetLightText,
     textScale: s.widgetTextSize.scale,
     showName: s.widgetShowName,
-    ink: s.inkColor,
+    ink: s.effectiveWidgetInk,
     grayscale: s.style.colourless,
   );
 
@@ -100,7 +100,7 @@ Future<List<int>> renderWidgetPng({
       ? (look.lightText ? Colors.white : const Color(0xFF1B1B1B))
       : look.ink;
   final soft = softInk(ink);
-  final pad = 16 * density;
+  final pad = math.min(16 * density, size.height * 0.12);
   final inner = Size(size.width - 2 * pad, size.height - 2 * pad);
   final family = look.font.family;
 
@@ -119,28 +119,44 @@ Future<List<int>> renderWidgetPng({
       )..layout(maxWidth: inner.width);
 
   if (message == null) {
-    final p = text('No letter yet', 20 * look.textScale, soft);
+    final p = text(
+      'No letter yet',
+      math.min(20 * look.textScale, inner.height / density / 1.4),
+      soft,
+    );
     p.paint(
       canvas,
       Offset((size.width - p.width) / 2, (size.height - p.height) / 2),
     );
   } else {
-    final label = look.showName
-        ? text('from $name', 15 * look.textScale, soft, h: 1.2)
-        : null;
-    final room =
-        inner.height - (label == null ? 0 : label.height + 8 * density);
-    // The largest text that fits, never bigger than the app's own 28.
-    var sp = 28 * look.textScale;
-    var body = text(message, sp, ink);
-    while (body.height > room && sp > 9) {
-      sp -= 1;
-      body = text(message, sp, ink);
+    // The largest text that fits, never bigger than the app's own 28. A thin widget gets smaller
+    // text, and drops the sender if the letter would not fit otherwise.
+    final gap = 6 * density;
+    TextPainter? body, label;
+    for (final withLabel in look.showName ? [true, false] : [false]) {
+      for (var sp = 28 * look.textScale; sp >= (withLabel ? 10 : 7); sp -= 1) {
+        final b = text(message, sp, ink);
+        final l = withLabel
+            ? text(
+                'from $name',
+                math.min(15 * look.textScale, sp * 0.62),
+                soft,
+                h: 1.2,
+              )
+            : null;
+        body = b;
+        label = l;
+        if (b.height + (l == null ? 0 : l.height + gap) <= inner.height) break;
+      }
+      final fits =
+          body!.height + (label == null ? 0 : label.height + gap) <=
+          inner.height;
+      if (fits) break;
     }
-    final used = body.height + (label == null ? 0 : label.height + 8 * density);
+    final used = body!.height + (label == null ? 0 : label.height + gap);
     final top = pad + ((inner.height - used) / 2).clamp(0, double.infinity);
     body.paint(canvas, Offset(pad, top));
-    label?.paint(canvas, Offset(pad, top + body.height + 8 * density));
+    label?.paint(canvas, Offset(pad, top + body.height + gap));
   }
 
   if (look.grayscale) canvas.restore();
@@ -213,6 +229,7 @@ String _author(Letter l) {
 Future<void> scheduleWidgetRefresh() async {
   if (!Platform.isAndroid) return;
   try {
+    await HomeWidget.registerInteractivityCallback(widgetRedraw);
     final wm = Workmanager();
     await wm.initialize(widgetBackgroundTask);
     await wm.registerPeriodicTask(
@@ -242,6 +259,19 @@ Future<void> _scheduleMidnight(Workmanager wm) async {
 
 /// Runs in the background: looks for today's letter (asking the server if it is not here yet) and
 /// redraws the widget. [AppController.init] already refreshes when there is a mailbox.
+@pragma('vm:entry-point')
+void widgetRedraw(Uri? _) async {
+  // The widget was resized: draw it again at its new size, from what is already on this device.
+  WidgetsFlutterBinding.ensureInitialized();
+  final controller = AppController(FileStorage());
+  try {
+    await controller.init(fetch: false);
+    await pushWidget(controller);
+  } finally {
+    controller.dispose();
+  }
+}
+
 @pragma('vm:entry-point')
 void widgetBackgroundTask() {
   Workmanager().executeTask((task, input) async {
@@ -274,7 +304,7 @@ class WidgetPusher {
     final s = _c.settings;
     final sig =
         '${_c.account?.id}|${l?.id}|${l?.content?.message}|${l?.content?.name}|'
-        '${s.letterInk.name}|${s.style.name}|${WidgetLook.of(s).font.name}|${WidgetLook.of(s).bg.name}|${s.widgetTransparent}|'
+        '${s.letterInk.name}|${s.widgetInk.name}|${s.widgetSameLook}|${s.style.name}|${WidgetLook.of(s).font.name}|${WidgetLook.of(s).bg.name}|${s.widgetTransparent}|'
         '${s.widgetLightText}|${s.widgetTextSize.name}|${s.widgetShowName}|${dayIndexOf(DateTime.now())}';
     if (sig == _last) return;
     _last = sig;

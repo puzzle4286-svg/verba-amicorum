@@ -69,8 +69,9 @@ class Account {
 
   static Future<Account> fromBackupCode(String code) async {
     final c = code.trim();
-    if (!c.startsWith(_backupPrefix))
+    if (!c.startsWith(_backupPrefix)) {
       throw const FormatException('Not a backup key.');
+    }
     final j =
         jsonDecode(utf8.decode(b64Decode(c.substring(_backupPrefix.length))))
             as Map<String, dynamic>;
@@ -112,6 +113,7 @@ class AppSettings {
     this.widgetSameLook = true,
     this.widgetFont = LetterFont.gentium,
     this.widgetBg = LetterBg.oldPaper,
+    this.widgetInk = LetterInk.auto,
     this.widgetTransparent = false,
     this.widgetLightText = true,
     this.widgetTextSize = WidgetTextSize.medium,
@@ -140,6 +142,7 @@ class AppSettings {
       widgetSameLook: j?['widgetSameLook'] as bool? ?? true,
       widgetFont: pick(LetterFont.values, j?['widgetFont'], LetterFont.gentium),
       widgetBg: pick(LetterBg.values, j?['widgetBg'], LetterBg.oldPaper),
+      widgetInk: pick(LetterInk.values, j?['widgetInk'], LetterInk.auto),
       widgetTransparent: j?['widgetTransparent'] as bool? ?? false,
       widgetLightText: j?['widgetLightText'] as bool? ?? true,
       widgetTextSize: pick(
@@ -165,6 +168,7 @@ class AppSettings {
   final bool widgetSameLook;
   final LetterFont widgetFont;
   final LetterBg widgetBg;
+  final LetterInk widgetInk;
   final bool widgetTransparent;
 
   /// Text colour on a transparent widget: light or dark.
@@ -174,6 +178,10 @@ class AppSettings {
 
   LetterFont get effectiveWidgetFont =>
       widgetSameLook ? letterFont : widgetFont;
+
+  /// Text colour on the widget's paper.
+  Color get effectiveWidgetInk =>
+      widgetSameLook ? inkColor : widgetInk.on(widgetBg, Color(accent.seed));
   LetterBg get effectiveWidgetBg => widgetSameLook ? letterBg : widgetBg;
 
   AppSettings copyWith({
@@ -186,6 +194,7 @@ class AppSettings {
     bool? widgetSameLook,
     LetterFont? widgetFont,
     LetterBg? widgetBg,
+    LetterInk? widgetInk,
     bool? widgetTransparent,
     bool? widgetLightText,
     WidgetTextSize? widgetTextSize,
@@ -200,6 +209,7 @@ class AppSettings {
     widgetSameLook: widgetSameLook ?? this.widgetSameLook,
     widgetFont: widgetFont ?? this.widgetFont,
     widgetBg: widgetBg ?? this.widgetBg,
+    widgetInk: widgetInk ?? this.widgetInk,
     widgetTransparent: widgetTransparent ?? this.widgetTransparent,
     widgetLightText: widgetLightText ?? this.widgetLightText,
     widgetTextSize: widgetTextSize ?? this.widgetTextSize,
@@ -221,6 +231,7 @@ class AppSettings {
     'widgetSameLook': widgetSameLook,
     'widgetFont': widgetFont.name,
     'widgetBg': widgetBg.name,
+    'widgetInk': widgetInk.name,
     'widgetTransparent': widgetTransparent,
     'widgetLightText': widgetLightText,
     'widgetTextSize': widgetTextSize.name,
@@ -318,8 +329,9 @@ class FileStorage implements Storage {
       }),
     );
     // The app's own folder on Android is already private to the app.
-    if (!Platform.isWindows && !Platform.isAndroid)
+    if (!Platform.isWindows && !Platform.isAndroid) {
       await Process.run('chmod', ['600', tmp.path]);
+    }
     await tmp.rename(f.path);
   }
 }

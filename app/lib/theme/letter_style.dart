@@ -321,8 +321,9 @@ class StylePill extends StatelessWidget {
 
   Widget _surface(ColorScheme scheme, Widget child) {
     const pad = EdgeInsets.symmetric(horizontal: 14, vertical: 9);
-    if (!neutral)
+    if (!neutral) {
       return StyledSurface(bg: bg, radius: 999, padding: pad, child: child);
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,

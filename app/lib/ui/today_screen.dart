@@ -194,7 +194,6 @@ class _Hero extends StatelessWidget {
 
     if (letter != null) {
       final name = authorOf(letter);
-      final more = controller.waiting.length;
       final bg = controller.settings.letterBg;
       final ink = controller.settings.inkColor;
       final family = controller.settings.letterFont.family;
@@ -241,15 +240,6 @@ class _Hero extends StatelessWidget {
               ),
             ),
           ),
-          if (more > 0) ...[
-            const SizedBox(height: 12),
-            Text(
-              '$more more on the way, one each day.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
         ],
       );
     }

@@ -65,13 +65,16 @@ class AppController extends ChangeNotifier {
   ApiClient get _api =>
       ApiClient(account!.serverUrl, token: account!.token, client: _httpClient);
 
-  Future<void> init() async {
+  /// Loads what is saved on this device. With [fetch] off it stops there: no update check, no
+  /// server contact (used to redraw the widget quickly).
+  Future<void> init({bool fetch = true}) async {
     final data = await _storage.load();
     account = data.account;
     settings = data.settings;
     _sentLook = data.sentLook;
     letters = _sorted(data.letters);
     notifyListeners();
+    if (!fetch) return;
     final u = updater;
     if (u != null && u.canCheck) {
       if (u.canSelfUpdate) unawaited(u.cleanUp());
@@ -112,8 +115,9 @@ class AppController extends ChangeNotifier {
     if (u == null || !u.canCheck) return;
     try {
       update = await u.check(appVersion);
-      if (update == null && !silent)
+      if (update == null && !silent) {
         error = 'You have the latest version ($appVersion).';
+      }
     } on Object catch (e) {
       if (!silent) error = 'Could not check for updates: $e';
     }
@@ -203,8 +207,9 @@ class AppController extends ChangeNotifier {
       if (d != null &&
           d.year == now.year &&
           d.month == now.month &&
-          d.day == now.day)
+          d.day == now.day) {
         return l;
+      }
     }
     return null;
   }

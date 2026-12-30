@@ -8,6 +8,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
+import es.antonborri.home_widget.HomeWidgetBackgroundIntent
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
@@ -32,6 +34,8 @@ class LetterWidgetProvider : AppWidgetProvider() {
     ) {
         saveSize(context, options)
         render(context, manager, id)
+        // The app draws the picture, so ask it to draw again at the new size.
+        HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("verba://redraw")).send()
     }
 
     override fun onEnabled(context: Context) = armMidnight(context)

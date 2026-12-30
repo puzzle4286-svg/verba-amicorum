@@ -100,8 +100,9 @@ class Updater {
         )
         .timeout(const Duration(seconds: 15));
     if (res.statusCode == 404) return null; // no release yet
-    if (res.statusCode != 200)
+    if (res.statusCode != 200) {
       throw UpdateException('GitHub answered ${res.statusCode}.');
+    }
     final j = _json(res.body);
     final tag = j['tag_name'];
     if (tag is! String || !isNewer(tag, current)) return null;
@@ -138,13 +139,15 @@ class Updater {
   /// Downloads, checks and swaps in the new version. Returns the path of the new program.
   /// The caller then starts it and exits.
   Future<String> install(UpdateInfo info) async {
-    if (!canSelfUpdate)
+    if (!canSelfUpdate) {
       throw UpdateException(
         'This copy was not installed with the install script.',
       );
+    }
     final tarUrl = info.tarUrl, sumUrl = info.sumUrl;
-    if (tarUrl == null || sumUrl == null)
+    if (tarUrl == null || sumUrl == null) {
       throw UpdateException('There is nothing to install for this system.');
+    }
     final dir = installDir.path;
     final work = Directory('$dir.update');
     if (await work.exists()) await work.delete(recursive: true);
@@ -171,8 +174,9 @@ class Updater {
         '--strip-components=1',
         '--no-same-owner',
       ]);
-      if (r.exitCode != 0)
+      if (r.exitCode != 0) {
         throw UpdateException('Could not unpack the update.');
+      }
       if (!File('${out.path}/verba-amicorum').existsSync() ||
           !Directory('${out.path}/data/flutter_assets').existsSync()) {
         throw UpdateException('The update is not a Verba Amicorum build.');
@@ -208,13 +212,15 @@ class Updater {
     final req = http.Request('GET', url)
       ..headers['user-agent'] = 'verba-amicorum-updater';
     final res = await _http.send(req).timeout(const Duration(seconds: 30));
-    if (res.statusCode != 200)
+    if (res.statusCode != 200) {
       throw UpdateException('Download failed (${res.statusCode}).');
+    }
     final bytes = <int>[];
     await for (final chunk in res.stream) {
       bytes.addAll(chunk);
-      if (bytes.length > _maxBytes)
+      if (bytes.length > _maxBytes) {
         throw UpdateException('The download is too large.');
+      }
     }
     return bytes;
   }
