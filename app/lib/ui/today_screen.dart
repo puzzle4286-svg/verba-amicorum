@@ -43,6 +43,10 @@ class TodayScreen extends StatelessWidget {
                               ?.copyWith(
                                 color: Theme.of(context).colorScheme.primary,
                                 fontWeight: FontWeight.w600,
+                                shadows: Neon.textGlow(
+                                  context,
+                                  Theme.of(context).colorScheme.primary,
+                                ),
                               ),
                         ),
                       ),

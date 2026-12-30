@@ -273,13 +273,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     c.updateSettings(s.copyWith(letterCustom: b.id)),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Hold your own background to rename or delete it. $customBgNotice',
-                style: muted,
-              ),
-            ),
             const SizedBox(height: 16),
             const SettingsSubheading('Font color'),
             const SizedBox(height: 8),

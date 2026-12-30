@@ -73,6 +73,7 @@ Future<List<int>> renderWidgetPng({
   required int width,
   required int height,
   required double density,
+  bool paperOnly = false,
 }) async {
   final size = Size(width.toDouble(), height.toDouble());
   final recorder = ui.PictureRecorder();
@@ -122,7 +123,9 @@ Future<List<int>> renderWidgetPng({
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: inner.width);
 
-  if (message == null) {
+  if (paperOnly) {
+    // Only the paper: the home screen draws the text itself, at the widget's exact size.
+  } else if (message == null) {
     final p = text(
       'No letter yet',
       math.min(20 * look.textScale, inner.height / density / 1.4),
@@ -183,38 +186,30 @@ Future<void> pushWidget(AppController c) async {
     final name = letter == null ? '' : _author(letter);
     final day = dayIndexOf(DateTime.now());
 
-    Future<String> save(String file, String? message, int w, int h) async {
-      // Enough pixels to look sharp, few enough to stay inside what a widget may carry.
-      var density = 2.6;
+    // The paper only; the native widget draws the text itself at the widget's exact size, so
+    // it can never be stretched.
+    Future<void> draw(String suffix, int w, int h, [String? size]) async {
+      var density = 2.0;
       while (w * density * h * density > 1100000) {
         density -= 0.2;
       }
       final png = await renderWidgetPng(
         look: look,
-        message: message,
-        name: name,
+        message: null,
+        name: '',
         width: (w * density).round(),
         height: (h * density).round(),
         density: density,
+        paperOnly: true,
       );
-      final f = File('${dir.path}/$file');
+      final f = File('${dir.path}/widget-paper$suffix.png');
       await f.writeAsBytes(png, flush: true);
-      return f.path;
-    }
-
-    Future<void> draw(String suffix, int w, int h, [String? size]) async {
-      final empty = await save('widget-empty$suffix.png', null, w, h);
-      // With no letter today the widget just shows the empty picture for today.
-      final shown = today == null
-          ? empty
-          : await save('widget-letter$suffix.png', today, w, h);
       // Resized again while drawing: a newer redraw is on its way, and this one is stale.
       if (size != null &&
           await HomeWidget.getWidgetData<String>('size$suffix') != size) {
         return;
       }
-      await HomeWidget.saveWidgetData<String>('emptyImage$suffix', empty);
-      await HomeWidget.saveWidgetData<String>('letterImage$suffix', shown);
+      await HomeWidget.saveWidgetData<String>('paper$suffix', f.path);
     }
 
     final ids = ((await HomeWidget.getWidgetData<String>('widgetIds')) ?? '')
@@ -226,17 +221,49 @@ Future<void> pushWidget(AppController c) async {
       if (wh == null || wh.length != 2 || wh[0] == null || wh[1] == null) {
         continue;
       }
-      final w = wh[0]!.clamp(40, 800), h = wh[1]!.clamp(40, 800);
-      await draw('_$id', w, h, size);
+      await draw('_$id', wh[0]!.clamp(40, 800), wh[1]!.clamp(40, 800), size);
     }
     // For a widget the native side has not told us about yet.
     await draw('', 250, 150);
+
+    final ink = look.transparent
+        ? (look.lightText ? Colors.white : const Color(0xFF1B1B1B))
+        : look.ink;
+    int argb(Color c) {
+      var k = c;
+      if (look.grayscale) {
+        final g = (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b).clamp(0.0, 1.0);
+        k = Color.from(alpha: c.a, red: g, green: g, blue: g);
+      }
+      return k.toARGB32();
+    }
+
+    await HomeWidget.saveWidgetData<String>('message', today ?? '');
+    await HomeWidget.saveWidgetData<String>('author', name);
+    await HomeWidget.saveWidgetData<String>(
+      'fontFile',
+      'flutter_assets/assets/fonts/${_fontFiles[look.font.family] ?? 'Gentium.ttf'}',
+    );
+    await HomeWidget.saveWidgetData<int>('ink', argb(ink));
+    await HomeWidget.saveWidgetData<int>('softInk', argb(softInk(ink)));
+    await HomeWidget.saveWidgetData<String>('textScale', '${look.textScale}');
+    await HomeWidget.saveWidgetData<bool>('showName', look.showName);
     await HomeWidget.saveWidgetData<int>('letterDay', today == null ? -1 : day);
     await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
   } on Object {
     // The widget is a nicety; never let it break the app.
   }
 }
+
+const _fontFiles = {
+  'Gentium': 'Gentium.ttf',
+  'Libertine': 'Libertine.otf',
+  'LibertineItalic': 'LibertineItalic.otf',
+  'LibertineDisplay': 'LibertineDisplay.otf',
+  'Biolinum': 'Biolinum.otf',
+  'Lato': 'Lato.ttf',
+  'Typewriter': 'Typewriter.ttf',
+};
 
 String _author(Letter l) {
   final n = (l.content?.name ?? '').trim();
