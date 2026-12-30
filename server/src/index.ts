@@ -294,6 +294,12 @@ async function resetMailbox(env: Env, mb: Mailbox) {
   return json({ id: linkId });
 }
 
+/** Every letter the server holds is deleted. The code stays, and so does this week's count of slots used. */
+async function clearLetters(env: Env, mb: Mailbox) {
+  await env.DB.prepare("DELETE FROM letters WHERE mailbox_id = ?1").bind(mb.id).run();
+  return json({ ok: true });
+}
+
 // ---- Router --------------------------------------------------------------
 
 async function route(req: Request, env: Env): Promise<Response> {
@@ -314,6 +320,7 @@ async function route(req: Request, env: Env): Promise<Response> {
   if (pathname === "/api/me/pause" && method === "POST") return setPaused(req, env, await authenticate(req, env), now);
   if (pathname === "/api/me/style" && method === "POST") return setStyle(req, env, await authenticate(req, env));
   if (pathname === "/api/me/rotate-link" && method === "POST") return rotateLink(env, await authenticate(req, env));
+  if (pathname === "/api/me/clear-letters" && method === "POST") return clearLetters(env, await authenticate(req, env));
   if (pathname === "/api/me/reset" && method === "POST") return resetMailbox(env, await authenticate(req, env));
   if (pathname === "/api/admin/mailboxes" && method === "GET") return listMailboxes(req, env, now);
   if ((m = /^\/api\/admin\/mailboxes\/([A-Za-z0-9_-]{1,64})$/.exec(pathname)) && method === "DELETE") {

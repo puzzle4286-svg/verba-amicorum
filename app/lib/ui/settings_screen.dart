@@ -96,11 +96,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Delete letters from this device?'),
+        title: const Text('Delete all letters?'),
         content: const Text(
-          'Every letter on this device is deleted, opened or not. Your mailbox, code '
-          'and settings stay. Other devices and the server are not touched, and letters '
-          'the server still holds are not downloaded to this device again. This cannot be undone.',
+          'Every letter is deleted, opened or not: the ones on this device and the ones '
+          'the server holds for you. Your mailbox, code and settings stay. This cannot be undone.',
         ),
         actions: [
           TextButton(
@@ -118,7 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
       ),
     );
-    if (yes == true) await c.clearLettersOnDevice();
+    if (yes == true) await c.clearLetters();
   }
 
   Future<void> _forget() async {
@@ -500,8 +499,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               iconColor: scheme.error,
               textColor: scheme.error,
               leading: const Icon(Icons.delete_sweep_outlined),
-              title: const Text('Delete letters on this device'),
-              subtitle: const Text('Keeps the mailbox and your settings.'),
+              title: const Text('Delete letters'),
+              subtitle: const Text(
+                'Deletes all letters here and on the server. Keeps your code and settings.',
+              ),
+              enabled: !c.busy,
               onTap: _clearLetters,
             ),
             ListTile(

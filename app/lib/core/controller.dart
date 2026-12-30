@@ -53,9 +53,6 @@ class AppController extends ChangeNotifier {
 
   /// The day the letters were last asked for from the server.
   int? _fetchedDay;
-
-  /// Server letters deleted from this device on purpose: not downloaded again.
-  Set<int> _cleared = {};
   AppSettings settings = const AppSettings();
   MailboxStatus? status;
 
@@ -79,7 +76,6 @@ class AppController extends ChangeNotifier {
     settings = data.settings;
     _sentLook = data.sentLook;
     _fetchedDay = data.fetchedDay;
-    _cleared = {...data.clearedIds};
     letters = _sorted(data.letters);
     await _loadBgImages();
     notifyListeners();
@@ -200,7 +196,6 @@ class AppController extends ChangeNotifier {
       letters: letters,
       sentLook: _sentLook,
       fetchedDay: _fetchedDay,
-      clearedIds: _cleared.toList(),
     ),
   );
 
@@ -364,10 +359,7 @@ class AppController extends ChangeNotifier {
     final local = {for (final l in letters) l.id: l};
     final next = [...letters];
     var changed = false;
-    // Forget cleared ids the server no longer holds.
-    _cleared.removeWhere((id) => !remote.any((r) => r.id == id));
     for (final r in remote) {
-      if (_cleared.contains(r.id)) continue;
       final l = local[r.id];
       if (l == null) {
         next.add(
@@ -547,23 +539,16 @@ class AppController extends ChangeNotifier {
   });
 
   /// Starts over: deletes every letter (here and on the server) and replaces the code and link.
-  /// Deletes every letter from this device only. The mailbox, settings and the server's letters are
-  /// untouched, but letters still on the server are not downloaded here again.
-  Future<void> clearLettersOnDevice() async {
-    _cleared = {
-      ..._cleared,
-      for (final l in letters)
-        if (l.id > 0) l.id,
-    };
+  /// Deletes every letter, on the server and on this device. The mailbox, code and settings stay.
+  Future<void> clearLetters() => _guard(() async {
+    await _api.clearLetters();
     letters = const [];
     await _persist();
-    notifyListeners();
-  }
+  });
 
   Future<void> resetMailbox() => _guard(() async {
     final id = await _api.reset();
     account = account!.withLinkId(id);
-    _cleared = {};
     letters = const [];
     await _persist();
     status = await _api.status();

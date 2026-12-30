@@ -39,6 +39,7 @@ The public `:id` is the **recipient code** in lower case without dashes (`abcdef
 | `POST /api/me/pause {paused}` | app | status. While paused, senders get `423`. |
 | `POST /api/me/style {appearance, accent, font, bg}` | app | The look of your sending page. Only known names are accepted (`400 bad_style`). The app sends it when it closes, if it changed. |
 | `POST /api/me/rotate-link` | app | `{id}`: a new code. The old one stops working at once; letters are kept. |
+| `POST /api/me/clear-letters` | app | `{ok}`: every letter the server holds is deleted; the code and this week's slots used stay. |
 | `POST /api/me/reset` | app | `{id}`: every letter is deleted and the code changes. |
 
 ## Rules enforced by the server

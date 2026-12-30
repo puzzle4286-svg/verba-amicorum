@@ -105,6 +105,10 @@ class FakeServer {
         linkId = 'newlinkid123';
         return ok({'id': linkId});
       }(),
+      ('POST', '/api/me/clear-letters') => () {
+        letters.clear();
+        return ok({'ok': true});
+      }(),
       ('POST', '/api/me/reset') => () {
         linkId = 'resetlinkid1';
         weekCount = 0;

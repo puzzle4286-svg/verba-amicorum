@@ -158,6 +158,10 @@ class ApiClient {
   Future<void> markOpened(List<int> ids) async =>
       _send('POST', '/api/me/opened', {'ids': ids});
 
+  /// Deletes every letter the server holds. The code stays.
+  Future<void> clearLetters() =>
+      _send('POST', '/api/me/clear-letters', const {});
+
   /// Deletes every letter and replaces the code and link. Returns the new id.
   Future<String> reset() async {
     final body = await _send('POST', '/api/me/reset', const {});

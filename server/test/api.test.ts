@@ -361,6 +361,15 @@ describe("owner controls", () => {
     expect(await decryptLetter(rcpt, kept)).toEqual({ m: "kept", n: "" });
   });
 
+  it("clears the letters on the server and keeps the code", async () => {
+    const mb = await registerMailbox();
+    for (let i = 0; i < 3; i++) await sendLetter(mb);
+    expect((await post("/api/me/clear-letters", {}, { token: mb.token })).status).toBe(200);
+    expect(await count("letters")).toBe(0);
+    expect(await status(mb.token)).toMatchObject({ id: mb.id, weekCount: 3 });
+    expect((await post("/api/me/clear-letters", {})).status).toBe(401);
+  });
+
   it("resets the mailbox: every letter is deleted and the code changes", async () => {
     const mb = await registerMailbox();
     for (let i = 0; i < 3; i++) await sendLetter(mb);
