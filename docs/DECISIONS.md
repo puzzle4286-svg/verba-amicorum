@@ -28,7 +28,9 @@ Deviations from the house UI guide and other choices worth remembering.
 - **Letters stay on the server through the week after they arrive.** Opening deletes nothing. Every device
   downloads all the letters it lacks (future days included) and decrypts them locally, so opening each
   device once a week is enough. One-a-day is enforced by the app using a `revealDay` the server assigns
-  to each letter (one per day, in order). Trade-off: the server holds ciphertext for 7 to 14 days, and
+  to each letter: letters sent in week N are delivered in week N+1, one per day from Monday, so a
+  week's batch is complete once the week ends and Mondays are never empty. The app asks the server at
+  most once a day, and only while it has no letter for today. Trade-off: the server holds ciphertext for 7 to 14 days, and
   opened letters older than that live only on the devices that downloaded them (CSV export/import moves them).
 - **Week count on the mailbox row.** So letters can be deleted without losing the weekly cap or the
   one-a-day limit.

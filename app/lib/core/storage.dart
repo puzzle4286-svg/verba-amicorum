@@ -299,9 +299,13 @@ class StoredData {
     this.settings = const AppSettings(),
     this.letters = const [],
     this.sentLook,
+    this.fetchedDay,
   });
 
   final Account? account;
+
+  /// The day (days since 1970) the letters were last asked for from the server.
+  final int? fetchedDay;
 
   /// The [AppSettings.siteLook] the server last accepted; null if it never has.
   final String? sentLook;
@@ -401,6 +405,7 @@ class FileStorage implements Storage {
             : Account.fromJson(j['account'] as Map<String, dynamic>),
         settings: AppSettings.fromJson(j['settings'] as Map<String, dynamic>?),
         sentLook: j['sentLook'] as String?,
+        fetchedDay: j['fetchedDay'] as int?,
         letters: [
           for (final l in (j['letters'] as List<dynamic>? ?? const []))
             Letter.fromJson(l as Map<String, dynamic>),
@@ -427,6 +432,7 @@ class FileStorage implements Storage {
         'account': data.account?.toJson(),
         'settings': data.settings.toJson(),
         'sentLook': data.sentLook,
+        'fetchedDay': data.fetchedDay,
         'letters': [for (final l in data.letters) l.toJson()],
       }),
     );

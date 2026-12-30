@@ -50,6 +50,9 @@ class AppController extends ChangeNotifier {
 
   /// The look the server was last told about (see [syncLook]).
   String? _sentLook;
+
+  /// The day the letters were last asked for from the server.
+  int? _fetchedDay;
   AppSettings settings = const AppSettings();
   MailboxStatus? status;
 
@@ -72,6 +75,7 @@ class AppController extends ChangeNotifier {
     account = data.account;
     settings = data.settings;
     _sentLook = data.sentLook;
+    _fetchedDay = data.fetchedDay;
     letters = _sorted(data.letters);
     await _loadBgImages();
     notifyListeners();
@@ -82,7 +86,7 @@ class AppController extends ChangeNotifier {
       unawaited(checkForUpdate(silent: true));
     }
     if (account != null) {
-      await refresh();
+      await refresh(manual: false);
       _startPolling();
       // Catches a change the server missed last time (offline, or closed too fast).
       unawaited(syncLook());
@@ -171,7 +175,10 @@ class AppController extends ChangeNotifier {
 
   void _startPolling() {
     _poll?.cancel();
-    _poll = Timer.periodic(const Duration(minutes: 5), (_) => refresh());
+    // Letters come in a batch a week ahead, so the server is only asked when today's is missing.
+    _poll = Timer.periodic(const Duration(minutes: 5), (_) {
+      if (_needsLetters) refresh(manual: false);
+    });
   }
 
   @override
@@ -188,6 +195,7 @@ class AppController extends ChangeNotifier {
       settings: settings,
       letters: letters,
       sentLook: _sentLook,
+      fetchedDay: _fetchedDay,
     ),
   );
 
@@ -299,23 +307,36 @@ class AppController extends ChangeNotifier {
   Future<void> _adopt(Account a) async {
     account = a;
     status = null;
+    _fetchedDay = null;
     letters = const [];
     await _persist();
     _startPolling();
     await _load();
   }
 
-  Future<void> refresh() => _guard(() async {
+  /// True when the server should be asked for letters: nothing is open for today yet and it has not
+  /// been asked today. A week's letters arrive in one batch, so this is at most one ask a day, and
+  /// none once today's letter is here.
+  bool get _needsLetters =>
+      account != null && today == null && _fetchedDay != dayIndexOf(_clock());
+
+  /// [manual]: the refresh button, which always asks. Otherwise (start, timer, background) the server
+  /// is asked for letters only when [_needsLetters].
+  Future<void> refresh({bool manual = true}) => _guard(() async {
     try {
-      await _load();
+      await _load(manual: manual);
     } finally {
       await _openDue(); // also offline: letters already here still show on their day
     }
   });
 
-  Future<void> _load() async {
+  Future<void> _load({bool manual = true}) async {
     if (account == null) return;
     final api = _api;
+    if (!manual && status != null && !_needsLetters) {
+      await _openDue();
+      return;
+    }
     status = await api.status();
     if (status!.linkId != account!.id) {
       // The code was replaced from another device.
@@ -323,7 +344,11 @@ class AppController extends ChangeNotifier {
       await _persist();
     }
 
-    await _syncLetters(api);
+    if (manual || _needsLetters) {
+      await _syncLetters(api);
+      _fetchedDay = dayIndexOf(_clock());
+      await _persist();
+    }
     await _openDue();
   }
 

@@ -251,7 +251,8 @@ describe("owner", () => {
     expect(await status(mb.token)).toEqual({ id: mb.id, paused: false, capacity: 7, weekCount: 3 });
 
     const got = await letters(mb.token);
-    expect(got.map((l) => l.revealDay)).toEqual([today(), today() + 1, today() + 2]);
+    // Sent on a Monday: delivered the Monday after, one a day.
+    expect(got.map((l) => l.revealDay)).toEqual([today() + 7, today() + 8, today() + 9]);
     expect(got.map((l) => l.openedAt)).toEqual([null, null, null]);
     expect(await Promise.all(got.map((l) => decryptLetter(rcpt, l)))).toEqual([
       { m: "first", n: "Ann" },
@@ -262,12 +263,25 @@ describe("owner", () => {
     expect((await letters(mb.token)).map((l) => l.id)).toEqual(got.map((l) => l.id));
   });
 
-  it("gives a letter that arrives after the queue ran dry today's day", async () => {
+  it("delivers every letter of a week in the week after, from Monday, whenever in the week it was sent", async () => {
     const mb = await registerMailbox();
-    await sendLetter(mb, "a");
+    await sendLetter(mb, "a"); // Monday
     vi.setSystemTime(START + 3 * DAY);
-    await sendLetter(mb, "b");
-    expect((await letters(mb.token)).map((l) => l.revealDay)).toEqual([today() - 3, today()]);
+    await sendLetter(mb, "b"); // Thursday
+    vi.setSystemTime(START + 6 * DAY);
+    await sendLetter(mb, "c"); // Sunday
+    expect((await letters(mb.token)).map((l) => l.revealDay)).toEqual([today() - 6 + 7, today() - 6 + 8, today() - 6 + 9]);
+  });
+
+  it("a week ends at the owner's local midnight: Sunday night and Monday morning are different weeks", async () => {
+    const mb = await registerMailbox(120); // UTC+2
+    vi.setSystemTime(Date.parse("2027-01-03T21:30:00Z")); // 23:30 Sunday local
+    await sendLetter(mb);
+    vi.setSystemTime(Date.parse("2027-01-03T22:30:00Z")); // 00:30 Monday local
+    await sendLetter(mb);
+    const days = (await letters(mb.token)).map((l) => l.revealDay);
+    const monday = Math.floor(Date.parse("2027-01-04T00:00:00Z") / DAY);
+    expect(days).toEqual([monday, monday + 7]);
   });
 
   it("remembers which letters were opened, once, and only for the caller's own letters", async () => {
@@ -311,7 +325,7 @@ describe("owner", () => {
     await sendLetter(mb);
     const days = (await letters(mb.token)).map((l) => l.revealDay);
     expect(days[1]).toBe(days[0] + 1);
-    expect(days[0]).toBe(Math.floor((Date.parse("2026-12-30T21:30:00Z") + 120 * 60_000) / DAY));
+    expect(days[0]).toBe(Math.floor(Date.parse("2027-01-04T00:00:00Z") / DAY));
   });
 });
 
@@ -359,7 +373,7 @@ describe("owner controls", () => {
     expect((await api(`/api/m/${mb.id}`)).status).toBe(404);
     expect((await info(reset.id)).count).toBe(0);
     await sendLetter({ id: reset.id, publicKey: mb.publicKey });
-    expect(((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters[0].revealDay).toBe(Math.floor(Date.now() / DAY));
+    expect(((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters[0].revealDay).toBe(Math.floor(Date.now() / DAY) + 7);
   });
 });
 
@@ -459,31 +473,20 @@ describe("the server owner's overview", () => {
   });
 });
 
-describe("days left in the week", () => {
-  it("takes no more letters than there are days left, counting today", async () => {
-    vi.setSystemTime(START + 2 * DAY); // Wednesday: Wed, Thu, Fri, Sat, Sun
+describe("a week's slots", () => {
+  it("takes all 7 whatever the day, each delivered on its own day next week", async () => {
+    vi.setSystemTime(START + 5 * DAY); // Saturday
     const mb = await registerMailbox();
     const info = async () => (await (await api(`/api/m/${mb.id}`)).json()) as any;
-    expect((await info()).capacity).toBe(5);
-    for (let i = 0; i < 5; i++) expect((await sendLetter(mb, `l${i}`, "", `203.0.113.${i + 1}`)).status).toBe(201);
+    expect((await info()).capacity).toBe(7);
+    for (let i = 0; i < 7; i++) expect((await sendLetter(mb, `l${i}`, "", `203.0.113.${i + 1}`)).status).toBe(201);
     expect((await sendLetter(mb, "one too many", "", "203.0.113.9")).status).toBe(409);
     const i = await info();
-    expect([i.full, i.count, i.capacity]).toEqual([true, 5, 5]);
+    expect([i.full, i.count, i.capacity]).toEqual([true, 7, 7]);
 
-    // Each letter got its own day, Wednesday to Sunday.
     const days = ((await (await api("/api/me/letters", { token: mb.token })).json()) as any).letters.map((l: any) => l.revealDay);
-    const wed = Math.floor(Date.now() / DAY);
-    expect(days).toEqual([wed, wed + 1, wed + 2, wed + 3, wed + 4]);
-  });
-
-  it("a Monday mailbox takes the full 7, and Monday's letters make room for fewer later", async () => {
-    const mb = await registerMailbox(); // Monday
-    const info = async () => (await (await api(`/api/m/${mb.id}`)).json()) as any;
-    expect((await info()).capacity).toBe(7);
-    await sendLetter(mb);
-    vi.setSystemTime(START + 3 * DAY); // Thursday: Monday's letter is used up
-    const i = await info();
-    expect(i.capacity - i.count).toBe(4); // Thu, Fri, Sat, Sun
+    const monday = Math.floor(Date.parse("2027-01-04T00:00:00Z") / DAY);
+    expect(days).toEqual([0, 1, 2, 3, 4, 5, 6].map((k) => monday + k));
   });
 });
 

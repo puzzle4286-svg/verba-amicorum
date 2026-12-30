@@ -540,7 +540,7 @@ class _MailboxPageState extends State<_MailboxPage> {
           body:
               'It has all the letters it takes this week. Come back on Monday to send another letter'
               '${_resetsAt == null ? '' : ' (${_dayName(_resetsAt!)})'}. '
-              'Each mailbox takes a limited number of letters so the owner can read them one a day.',
+              'Letters sent in a week arrive the week after, one a day.',
         ),
         _Phase.sent => _sentView(context),
         _Phase.writing => _form(context),
@@ -593,7 +593,7 @@ class _MailboxPageState extends State<_MailboxPage> {
         ),
         const SizedBox(height: 16),
         Text(
-          'It was encrypted on your device. Only the owner can read it, one letter a day. '
+          'It was encrypted on your device. Only the owner can read it. It arrives next week, and the owner opens one letter a day. '
           '${_left > 0 ? 'This mailbox can take $_left more ${_left == 1 ? 'letter' : 'letters'} this week.' : 'That was the last letter it takes this week. Come back on Monday to send another letter.'}',
           textAlign: TextAlign.center,
           style: TextStyle(color: scheme.onSurfaceVariant),

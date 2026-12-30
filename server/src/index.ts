@@ -8,7 +8,7 @@ import {
 } from "./admin";
 import { parseStyle, readStyle } from "./style";
 import { HOUR, checkPost, clientKey, hit, prune, verifyTurnstile } from "./security";
-import { DAY, clampOffset, localDay, nextWeekStartUtc, weekIndex } from "./time";
+import { DAY, clampOffset, nextWeekStartUtc, weekIndex } from "./time";
 import {
   Env,
   HttpError,
@@ -60,17 +60,15 @@ const MAILBOX_COLS =
 const weekCount = (mb: Mailbox, now: number) =>
   mb.week_idx === weekIndex(now, mb.tz_offset) ? mb.week_count : 0;
 
-/** The last local day (Sunday) of the week that contains [now]. */
-const weekEndDay = (now: number, offset: number) => (weekIndex(now, offset) + 1) * 7 - 4;
+/** The local day number of the Monday that starts the week after [now]'s. */
+const nextMonday = (now: number, offset: number) => (weekIndex(now, offset) + 1) * 7 - 3;
 
 /**
- * How many more letters this mailbox takes this week: at most the weekly cap, and never more than the
- * days left in the week (each letter gets its own day, and nothing is queued into next week).
+ * How many more letters this mailbox takes this week. Letters sent this week are delivered next week,
+ * one a day from Monday, so every one of the weekly slots is always usable.
  */
 function room(mb: Mailbox, now: number): number {
-  const nextDay = Math.max(localDay(now, mb.tz_offset), mb.last_reveal_day + 1);
-  const days = weekEndDay(now, mb.tz_offset) - nextDay + 1;
-  return Math.max(0, Math.min(mb.weekly_capacity - weekCount(mb, now), days));
+  return Math.max(0, mb.weekly_capacity - weekCount(mb, now));
 }
 
 // ---- Registration ----------------------------------------------------------
@@ -174,20 +172,18 @@ async function postLetter(req: Request, env: Env, linkId: string, now: number) {
   await verifyTurnstile(env, captcha, req);
 
   const week = weekIndex(now, mb.tz_offset);
-  const today = localDay(now, mb.tz_offset);
   const [bumped] = await env.DB.batch([
     // Take a slot (resetting the counter when a new week starts); only succeeds while there is room.
-    // Also hands out the letter's day: today, or the day after the last one handed out (one letter a day).
     env.DB.prepare(
       `UPDATE mailboxes
-         SET week_idx = ?2, week_count = CASE WHEN week_idx = ?2 THEN week_count + 1 ELSE 1 END,
-             last_reveal_day = MAX(?3, last_reveal_day + 1)
-       WHERE id = ?1 AND (week_idx <> ?2 OR week_count < weekly_capacity) AND MAX(?3, last_reveal_day + 1) <= ?4`,
-    ).bind(mb.id, week, today, weekEndDay(now, mb.tz_offset)),
+         SET week_idx = ?2, week_count = CASE WHEN week_idx = ?2 THEN week_count + 1 ELSE 1 END
+       WHERE id = ?1 AND (week_idx <> ?2 OR week_count < weekly_capacity)`,
+    ).bind(mb.id, week),
+    // The letter is delivered next week: the first slot on Monday, the second on Tuesday, and so on.
     env.DB.prepare(
       `INSERT INTO letters (mailbox_id, week, epk, nonce, ct, received_at, reveal_day)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, last_reveal_day FROM mailboxes WHERE id = ?1 AND changes() > 0`,
-    ).bind(mb.id, week, epk, n, ct, now),
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 + week_count - 1 FROM mailboxes WHERE id = ?1 AND changes() > 0`,
+    ).bind(mb.id, week, epk, n, ct, now, nextMonday(now, mb.tz_offset)),
   ]);
   if (!bumped.meta.changes) throw new HttpError(409, "mailbox_full", { resetsAt: resetsAt(mb, now) });
   return json({ ok: true }, 201);

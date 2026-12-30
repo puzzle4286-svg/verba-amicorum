@@ -74,6 +74,40 @@ void main() {
   });
 
   test(
+    'asks the server for letters once a day at most, and not once today is here',
+    () async {
+      var now = DateTime(2026, 12, 30, 12);
+      final server = FakeServer(clock: () => now, letters: 0);
+      final storage = MemoryStorage(StoredData(account: await vectorAccount()));
+      final c = AppController(
+        storage,
+        httpClient: server.client,
+        clock: () => now,
+      );
+      int letterCalls() =>
+          server.requests.where((r) => r.url.path == '/api/me/letters').length;
+
+      await c.init(); // nothing for today yet: asks
+      expect(letterCalls(), 1);
+      await c.refresh(
+        manual: false,
+      ); // same day, still nothing: does not ask again
+      await c.refresh(manual: false);
+      expect(letterCalls(), 1);
+      await c.refresh(); // the button always asks
+      expect(letterCalls(), 2);
+
+      now = now.add(const Duration(days: 1)); // a new day: asks once more
+      server.addLetters(2);
+      await c.refresh(manual: false);
+      expect(letterCalls(), 3);
+      expect(c.today, isNotNull);
+      await c.refresh(manual: false); // today's letter is here: no more asking
+      expect(letterCalls(), 3);
+    },
+  );
+
+  test(
     'downloads every letter the server holds and shows one a day, by itself',
     () async {
       var now = DateTime(2026, 12, 30, 12);

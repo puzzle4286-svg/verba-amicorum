@@ -44,14 +44,15 @@ The public `:id` is the **recipient code** in lower case without dashes (`abcdef
 ## Rules enforced by the server
 
 - **Weekly cap**: at most `WEEKLY_CAPACITY` (default 7) letters per mailbox per calendar week
-  (Monday to Sunday in the owner's time zone), and never more than the days left in the week (today
-  included): each letter gets its own day, so on Wednesday a mailbox takes at most 5. The count lives on the mailbox row and is bumped in the
+  (Monday to Sunday in the owner's time zone). The count lives on the mailbox row and is bumped in the
   same transaction that stores the letter, so concurrent senders cannot overshoot.
-- **One letter a day**: each letter gets a `revealDay` on arrival: the later of its arrival day and the day
-  after the previous letter's. The app downloads everything but opens at most one per day, oldest first.
-  This is enforced by the app, not the server: the letters are ciphertext only the owner can read.
+- **Delivered the week after**: a letter sent in week N gets a `revealDay` in week N+1: the first letter of
+  the week on Monday, the second on Tuesday, and so on, so all 7 slots are usable any day of the week and a
+  week's batch is complete when the week ends. The app downloads everything but opens at most one per day,
+  oldest first. This is enforced by the app, not the server: the letters are ciphertext only the owner can read.
 - **Kept through the week after arrival**: opening deletes nothing. A daily job deletes letters from before
-  last week (in the owner's time zone), so a letter lives 7 to 14 days and one visit a week gets them all.
+  last week (in the owner's time zone), so a letter sent in week N stays through the whole of week N+1 (its
+  delivery week) and a device that was not opened until then still gets all of it.
 - The owner's time zone is the last `X-Tz-Offset` the app sent.
 
 ## Invite codes
