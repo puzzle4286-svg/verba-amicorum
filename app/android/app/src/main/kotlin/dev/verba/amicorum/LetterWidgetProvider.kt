@@ -89,11 +89,15 @@ class LetterWidgetProvider : AppWidgetProvider() {
         p.edit().putString("size_$id", "$w,$h").putString("widgetIds", ids.joinToString(",")).apply()
     }
 
+    /** The app may store a whole number as Int or Long (a colour does not fit an Int). */
+    private fun num(p: android.content.SharedPreferences, key: String, fallback: Long): Long =
+        (p.all[key] as? Number)?.toLong() ?: fallback
+
     private fun render(context: Context, manager: AppWidgetManager, id: Int) {
         val p = prefs(context)
         val now = System.currentTimeMillis()
         val today = Math.floorDiv(now + TimeZone.getDefault().getOffset(now), 86_400_000L)
-        val showLetter = p.getInt("letterDay", -1).toLong() == today &&
+        val showLetter = num(p, "letterDay", -1) == today &&
             !p.getString("message", "").isNullOrEmpty()
 
         val views = RemoteViews(context.packageName, R.layout.widget_letter)
@@ -138,8 +142,8 @@ class LetterWidgetProvider : AppWidgetProvider() {
             paper.recycle()
         }
 
-        val ink = p.getInt("ink", Color.BLACK)
-        val soft = p.getInt("softInk", ink)
+        val ink = num(p, "ink", Color.BLACK.toLong()).toInt()
+        val soft = num(p, "softInk", ink.toLong()).toInt()
         val scale = p.getString("textScale", "1")?.toFloatOrNull() ?: 1f
         val showName = p.getBoolean("showName", true)
         val typeface = try {
