@@ -169,26 +169,24 @@ class _AdminPageState extends State<AdminPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              key: const Key('admin-token'),
-                              controller: _token,
-                              obscureText: true,
-                              autofillHints: const [AutofillHints.password],
-                              onSubmitted: (_) => _submit(),
-                              decoration: const InputDecoration(
-                                labelText: 'Admin token',
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          FilledButton(
-                            onPressed: _submit,
-                            child: Text(boxes == null ? 'Show' : 'Refresh'),
-                          ),
-                        ],
+                      TextField(
+                        key: const Key('admin-token'),
+                        controller: _token,
+                        obscureText: true,
+                        autofillHints: const [AutofillHints.password],
+                        onSubmitted: (_) => _submit(),
+                        decoration: const InputDecoration(
+                          labelText: 'Admin token',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: _submit,
+                          child: Text(boxes == null ? 'Show' : 'Refresh'),
+                        ),
                       ),
                     ],
                   ),
@@ -210,34 +208,40 @@ class _AdminPageState extends State<AdminPage> {
                   ),
                   const SizedBox(height: 12),
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: 90,
+                      Expanded(
                         child: TextField(
                           key: const Key('invite-count'),
                           controller: _count,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Codes'),
+                          decoration: const InputDecoration(
+                            labelText: 'Codes',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
-                      SizedBox(
-                        width: 90,
+                      Expanded(
                         child: TextField(
                           key: const Key('invite-days'),
                           controller: _days,
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
                             labelText: 'Valid days',
+                            border: OutlineInputBorder(),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      FilledButton(
-                        onPressed: _createInvites,
-                        child: const Text('Create'),
-                      ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: _createInvites,
+                      child: const Text('Create'),
+                    ),
                   ),
                   const SizedBox(height: 8),
                   if (_invites.isEmpty)
@@ -340,10 +344,10 @@ class _BoxCard extends StatelessWidget {
           if (box.letters.isEmpty) const Text('No letters held.'),
           for (final l in box.letters)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(
                 'arrived ${_ago(l.receivedAt, now)}${l.openedAt == null ? '' : ', shown ${_ago(l.openedAt!, now)}'}\n${l.encrypted}',
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
               ),
             ),
           const SizedBox(height: 8),
@@ -393,65 +397,75 @@ class _InviteRow extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            if (code != null)
+              SelectableText(
+                code,
+                style: const TextStyle(
+                  fontSize: 22,
+                  letterSpacing: 1.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            else
+              Text(
+                used ? 'Used' : 'Made before codes were kept',
+                style: TextStyle(fontSize: 18, color: scheme.onSurfaceVariant),
+              ),
+            const SizedBox(height: 2),
+            Text(
+              status,
+              style: TextStyle(
+                fontSize: 15,
+                color: used ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+            ),
+            if (!used || code != null) const SizedBox(height: 4),
+            if (!used)
+              Row(
                 children: [
-                  if (code != null)
-                    SelectableText(
-                      code,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        letterSpacing: 1.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    )
-                  else
-                    Text(
-                      used ? 'Used' : 'Made before codes were kept',
+                  Expanded(
+                    child: Text(
+                      'Given out',
                       style: TextStyle(
                         fontSize: 16,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  Text(
-                    status,
-                    style: TextStyle(
-                      color: used ? scheme.primary : scheme.onSurfaceVariant,
-                    ),
                   ),
+                  Switch(value: invite.givenOut, onChanged: onGiven),
                 ],
-              ),
-            ),
-            if (code != null)
-              IconButton(
-                tooltip: 'Copy',
-                icon: const Icon(Icons.copy),
-                onPressed: () => Clipboard.setData(ClipboardData(text: code)),
-              ),
-            if (!used) ...[
+              )
+            else if (invite.givenOut)
               Text(
                 'Given out',
-                style: TextStyle(color: scheme.onSurfaceVariant),
+                style: TextStyle(fontSize: 15, color: scheme.onSurfaceVariant),
               ),
-              Switch(value: invite.givenOut, onChanged: onGiven),
-            ] else
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  invite.givenOut ? 'Given out' : '',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-              ),
-            // An activated code is only a record; deleting it would change nothing.
-            if (!used)
-              IconButton(
-                tooltip: 'Delete code',
-                icon: Icon(Icons.delete_outline, color: scheme.error),
-                onPressed: onDelete,
+            if (code != null || !used)
+              Row(
+                children: [
+                  if (code != null)
+                    TextButton.icon(
+                      onPressed: () =>
+                          Clipboard.setData(ClipboardData(text: code)),
+                      icon: const Icon(Icons.copy),
+                      label: const Text('Copy'),
+                    ),
+                  const Spacer(),
+                  // An activated code is only a record; deleting it would change nothing.
+                  if (!used)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: scheme.error,
+                      ),
+                      onPressed: onDelete,
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete code'),
+                    ),
+                ],
               ),
           ],
         ),
