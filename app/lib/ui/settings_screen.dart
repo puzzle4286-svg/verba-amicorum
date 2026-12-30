@@ -91,12 +91,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (yes == true) await c.rotateLink();
   }
 
+  Future<void> _clearLetters() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Delete letters from this device?'),
+        content: const Text(
+          'Every letter on this device is deleted, opened or not. Your mailbox, code '
+          'and settings stay. Other devices and the server are not touched, and letters '
+          'the server still holds are not downloaded to this device again. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (yes == true) await c.clearLettersOnDevice();
+  }
+
   Future<void> _forget() async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Forget this mailbox?'),
+        title: const Text('Forget mailbox?'),
         content: const Text(
           'This removes the mailbox, its key and every letter you already opened '
           'from this device. Letters not yet opened stay on the server and can '
@@ -469,6 +499,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               iconColor: scheme.error,
               textColor: scheme.error,
+              leading: const Icon(Icons.delete_sweep_outlined),
+              title: const Text('Delete letters on this device'),
+              subtitle: const Text('Keeps the mailbox and your settings.'),
+              onTap: _clearLetters,
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              iconColor: scheme.error,
+              textColor: scheme.error,
               leading: const Icon(Icons.restart_alt),
               title: const Text('Reset mailbox'),
               subtitle: const Text(
@@ -482,7 +521,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               iconColor: scheme.error,
               textColor: scheme.error,
               leading: const Icon(Icons.delete_outline),
-              title: const Text('Forget this mailbox'),
+              title: const Text('Forget mailbox'),
               subtitle: const Text('Removes it from this device.'),
               onTap: _forget,
             ),

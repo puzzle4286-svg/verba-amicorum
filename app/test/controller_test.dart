@@ -344,6 +344,23 @@ void main() {
     },
   );
 
+  test(
+    'deleting letters on the device keeps the mailbox and does not bring them back',
+    () async {
+      final server = FakeServer(letters: 2);
+      final storage = MemoryStorage(StoredData(account: await vectorAccount()));
+      final c = AppController(storage, httpClient: server.client);
+      await c.init();
+      expect(c.letters, hasLength(2));
+      await c.clearLettersOnDevice();
+      expect(c.letters, isEmpty);
+      expect(storage.data.letters, isEmpty);
+      expect(c.account, isNotNull);
+      await c.refresh(); // the server still holds them
+      expect(c.letters, isEmpty);
+    },
+  );
+
   test('forgetting the device clears the account and its letters', () async {
     final storage = MemoryStorage(StoredData(account: await vectorAccount()));
     final c = AppController(storage, httpClient: FakeServer().client);
