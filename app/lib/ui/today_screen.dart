@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
 import '../core/profile.dart';
 import 'common.dart';
+import 'letter_dialog.dart';
 
 /// Home: today's letter, the weekly meter, and the link to share.
 class TodayScreen extends StatelessWidget {
@@ -114,6 +115,7 @@ class TodayScreen extends StatelessWidget {
                     custom: c.settings.letterCustomBg,
                     font: c.settings.letterFont,
                     ink: c.settings.inkColor,
+                    onOpen: (l) => showLetterDialog(context, c, l),
                     letters: [
                       for (final l in c.letters)
                         if (l.opened && l != c.today) l,
@@ -206,44 +208,47 @@ class _Hero extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          StyledSurface(
-            bg: bg,
-            custom: controller.settings.letterCustomBg,
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
-            child: SizedBox(
-              width: double.infinity,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Today's letter",
-                    style: TextStyle(
-                      fontFamily: family,
-                      fontSize: 15,
-                      color: softInk(ink),
+          _Tappable(
+            onTap: () => showLetterDialog(context, controller, letter),
+            child: StyledSurface(
+              bg: bg,
+              custom: controller.settings.letterCustomBg,
+              padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
+              child: SizedBox(
+                width: double.infinity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Today's letter",
+                      style: TextStyle(
+                        fontFamily: family,
+                        fontSize: 15,
+                        color: softInk(ink),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  SelectableText(
-                    letter.content?.message ??
-                        "This letter couldn't be decrypted.",
-                    style: TextStyle(
-                      fontFamily: family,
-                      fontSize: 28,
-                      height: 1.25,
-                      color: ink,
+                    const SizedBox(height: 10),
+                    Text(
+                      letter.content?.message ??
+                          "This letter couldn't be decrypted.",
+                      style: TextStyle(
+                        fontFamily: family,
+                        fontSize: 28,
+                        height: 1.25,
+                        color: ink,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'from $name',
-                    style: TextStyle(
-                      fontFamily: family,
-                      fontSize: 19,
-                      color: softInk(ink),
+                    const SizedBox(height: 12),
+                    Text(
+                      'from $name',
+                      style: TextStyle(
+                        fontFamily: family,
+                        fontSize: 19,
+                        color: softInk(ink),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -359,6 +364,24 @@ class _WeekMeter extends StatelessWidget {
   }
 }
 
+/// A tap target that keeps the pointer cursor and does not change how its child looks.
+class _Tappable extends StatelessWidget {
+  const _Tappable({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: child,
+    ),
+  );
+}
+
 /// Every earlier letter, newest first, all drawn the same way.
 class _PastLetters extends StatelessWidget {
   const _PastLetters({
@@ -367,8 +390,10 @@ class _PastLetters extends StatelessWidget {
     required this.custom,
     required this.font,
     required this.ink,
+    required this.onOpen,
   });
 
+  final void Function(Letter) onOpen;
   final List<Letter> letters;
   final LetterBg bg;
   final CustomBg? custom;
@@ -405,39 +430,42 @@ class _PastLetters extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: SizedBox(
               height: 74,
-              child: StyledSurface(
-                bg: bg,
-                custom: custom,
-                padding: const EdgeInsets.symmetric(horizontal: 18),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        l.content?.message ?? "Couldn't be decrypted",
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: font.family,
-                          fontSize: 20,
-                          height: 1.2,
-                          color: ink,
+              child: _Tappable(
+                onTap: () => onOpen(l),
+                child: StyledSurface(
+                  bg: bg,
+                  custom: custom,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l.content?.message ?? "Couldn't be decrypted",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: font.family,
+                            fontSize: 20,
+                            height: 1.2,
+                            color: ink,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${authorOf(l)} · ${dayLabel(l.openedAt!)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: font.family,
-                          fontSize: 14,
-                          color: softInk(ink),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${authorOf(l)} · ${dayLabel(l.openedAt!)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: font.family,
+                            fontSize: 14,
+                            color: softInk(ink),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),

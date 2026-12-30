@@ -282,11 +282,11 @@ void main() {
       final storage = MemoryStorage(StoredData(account: await vectorAccount()));
       final c = AppController(storage, httpClient: FakeServer().client);
       await c.init();
-        // A real 1x1 PNG is needed to decode.
+      // A real 1x1 PNG is needed to decode.
       final one = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
       );
-        await c.addCustomBg('Beach', one, light: true);
+      await c.addCustomBg('Beach', one, light: true);
       final id = c.settings.customBgs.single.id;
       expect(c.settings.letterCustom, id);
       expect(c.settings.inkColor, c.settings.customBgs.single.ink);

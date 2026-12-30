@@ -38,4 +38,21 @@ void main() {
     expect(back.widgetTextSize, WidgetTextSize.large);
     expect(AppSettings.fromJson(null).widgetSameLook, isTrue);
   });
+
+  test('letter pictures are the same size whatever the length', () async {
+    final look = WidgetLook.of(const AppSettings());
+    final sizes = <String>{};
+    for (final m in ['a', 'x' * 150]) {
+      final png = await renderWidgetPng(
+        look: look,
+        message: m,
+        name: 'Ann',
+        width: 1200,
+        height: 800,
+        density: 3,
+      );
+      sizes.add(png.sublist(16, 24).join(','));
+    }
+    expect(sizes, hasLength(1));
+  });
 }
