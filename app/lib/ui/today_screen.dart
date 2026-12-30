@@ -241,15 +241,15 @@ class _Hero extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          Text(
-            more > 0
-                ? '$more more on the way, one each day.'
-                : 'No more on the way. Check back tomorrow.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+          if (more > 0) ...[
+            const SizedBox(height: 12),
+            Text(
+              '$more more on the way, one each day.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
         ],
       );
     }
