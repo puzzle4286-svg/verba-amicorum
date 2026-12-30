@@ -20,8 +20,18 @@ enum LetterFont {
 
 /// What a letter is written on.
 enum LetterBg {
-  oldPaper('Old paper', Color(0xFFEBDDB8), Color(0xFFD8C08E), Color(0xFF4A3A22)),
-  caramel('Caramel paper', Color(0xFFE2AE74), Color(0xFFB9763A), Color(0xFF3E2410)),
+  oldPaper(
+    'Old paper',
+    Color(0xFFEBDDB8),
+    Color(0xFFD8C08E),
+    Color(0xFF4A3A22),
+  ),
+  caramel(
+    'Caramel paper',
+    Color(0xFFE2AE74),
+    Color(0xFFB9763A),
+    Color(0xFF3E2410),
+  ),
   ocean('Ocean', Color(0xFF1E88B0), Color(0xFF0B3C6B), Color(0xFFF2FBFF)),
   grass('Green grass', Color(0xFF8CCB5E), Color(0xFF2E7A33), Color(0xFF0F2E12)),
   sunset('Sunset', Color(0xFFFFB36B), Color(0xFFC2306B), Color(0xFFFFF6EC)),
@@ -95,9 +105,15 @@ class _BgPainter extends CustomPainter {
           ..color = bg.ink.withValues(alpha: 0.07)
           ..strokeWidth = 0.8;
         for (var i = 0; i < (w * h / 260).clamp(20, 400); i++) {
-          final x = r.nextDouble() * w, y = r.nextDouble() * h, l = 4 + r.nextDouble() * 10;
+          final x = r.nextDouble() * w,
+              y = r.nextDouble() * h,
+              l = 4 + r.nextDouble() * 10;
           final a = r.nextDouble() * math.pi;
-          canvas.drawLine(Offset(x, y), Offset(x + math.cos(a) * l, y + math.sin(a) * l), fibre);
+          canvas.drawLine(
+            Offset(x, y),
+            Offset(x + math.cos(a) * l, y + math.sin(a) * l),
+            fibre,
+          );
         }
         canvas.drawRect(
           rect,
@@ -131,33 +147,60 @@ class _BgPainter extends CustomPainter {
         for (var i = 0; i < (w / 3).clamp(10, 300); i++) {
           final x = r.nextDouble() * w;
           final len = h * (0.15 + r.nextDouble() * 0.3);
-          blade.color = Color.lerp(const Color(0xFF1F6B2A), const Color(0xFFB4E37A), r.nextDouble())!
-              .withValues(alpha: 0.55);
-          canvas.drawLine(Offset(x, h), Offset(x + (r.nextDouble() - 0.5) * 8, h - len), blade);
+          blade.color = Color.lerp(
+            const Color(0xFF1F6B2A),
+            const Color(0xFFB4E37A),
+            r.nextDouble(),
+          )!.withValues(alpha: 0.55);
+          canvas.drawLine(
+            Offset(x, h),
+            Offset(x + (r.nextDouble() - 0.5) * 8, h - len),
+            blade,
+          );
         }
       case LetterBg.sunset:
         canvas.drawCircle(
           Offset(w * 0.82, h * 0.78),
           math.min(w, h) * 0.5,
           Paint()
-            ..shader = RadialGradient(
-              colors: [const Color(0xFFFFE08A).withValues(alpha: 0.55), Colors.transparent],
-            ).createShader(Rect.fromCircle(center: Offset(w * 0.82, h * 0.78), radius: math.min(w, h) * 0.5)),
+            ..shader =
+                RadialGradient(
+                  colors: [
+                    const Color(0xFFFFE08A).withValues(alpha: 0.55),
+                    Colors.transparent,
+                  ],
+                ).createShader(
+                  Rect.fromCircle(
+                    center: Offset(w * 0.82, h * 0.78),
+                    radius: math.min(w, h) * 0.5,
+                  ),
+                ),
         );
       case LetterBg.midnight:
         final star = Paint();
         for (var i = 0; i < (w * h / 500).clamp(12, 160); i++) {
-          star.color = Colors.white.withValues(alpha: 0.25 + r.nextDouble() * 0.6);
-          canvas.drawCircle(Offset(r.nextDouble() * w, r.nextDouble() * h), 0.4 + r.nextDouble() * 1.1, star);
+          star.color = Colors.white.withValues(
+            alpha: 0.25 + r.nextDouble() * 0.6,
+          );
+          canvas.drawCircle(
+            Offset(r.nextDouble() * w, r.nextDouble() * h),
+            0.4 + r.nextDouble() * 1.1,
+            star,
+          );
         }
       case LetterBg.blossom:
         final petal = Paint();
         for (var i = 0; i < (w * h / 900).clamp(6, 70); i++) {
-          petal.color = Colors.white.withValues(alpha: 0.35 + r.nextDouble() * 0.35);
+          petal.color = Colors.white.withValues(
+            alpha: 0.35 + r.nextDouble() * 0.35,
+          );
           canvas.save();
           canvas.translate(r.nextDouble() * w, r.nextDouble() * h);
           canvas.rotate(r.nextDouble() * math.pi);
-          canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 7, height: 3.6), petal);
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset.zero, width: 7, height: 3.6),
+            petal,
+          );
           canvas.restore();
         }
       case LetterBg.slate:
@@ -181,7 +224,8 @@ class StylePill extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.fontFamily,
-    this.width = 176,
+    this.width = 160,
+    this.neutral = false,
   });
 
   final String label;
@@ -189,6 +233,9 @@ class StylePill extends StatelessWidget {
   /// Fixed so the pills line up in a grid and can be collapsed to one row.
   final double width;
   final LetterBg bg;
+
+  /// Draws the pill on the app's own surface, so only the font is being judged.
+  final bool neutral;
   final String? fontFamily;
   final bool selected;
   final VoidCallback onTap;
@@ -208,19 +255,24 @@ class StylePill extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.rectangle,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: selected ? scheme.primary : Colors.transparent, width: 2),
+            border: Border.all(
+              color: selected ? scheme.primary : Colors.transparent,
+              width: 2,
+            ),
           ),
           child: SizedBox(
             width: width,
-            child: StyledSurface(
-              bg: bg,
-              radius: 999,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              child: Row(
+            child: _surface(
+              scheme,
+              Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (selected) ...[
-                    Icon(Icons.check, size: 16, color: bg.ink),
+                    Icon(
+                      Icons.check,
+                      size: 16,
+                      color: neutral ? scheme.onSurface : bg.ink,
+                    ),
                     const SizedBox(width: 6),
                   ],
                   Flexible(
@@ -228,7 +280,12 @@ class StylePill extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontFamily: fontFamily, fontSize: 16, color: bg.ink, height: 1.2),
+                      style: TextStyle(
+                        fontFamily: fontFamily,
+                        fontSize: 16,
+                        color: neutral ? scheme.onSurface : bg.ink,
+                        height: 1.2,
+                      ),
                     ),
                   ),
                 ],
@@ -237,6 +294,19 @@ class StylePill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _surface(ColorScheme scheme, Widget child) {
+    const pad = EdgeInsets.symmetric(horizontal: 14, vertical: 9);
+    if (!neutral)
+      return StyledSurface(bg: bg, radius: 999, padding: pad, child: child);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(padding: pad, child: child),
     );
   }
 }

@@ -17,13 +17,20 @@ http.Client demoClient() => MockClient((req) async {
       'weekCount': 4,
       'pending': 2,
       'openedToday': true,
-      'nextOpenAt': DateTime.now().add(const Duration(days: 1)).toUtc().toIso8601String(),
+      'nextOpenAt': DateTime.now()
+          .add(const Duration(days: 1))
+          .toUtc()
+          .toIso8601String(),
     },
     '/api/me/letters' => {'letters': <Object>[]},
     '/api/me/style' => {'ok': true},
     _ => {'error': 'demo'},
   };
-  return http.Response(jsonEncode(body), body.containsKey('error') ? 404 : 200, headers: {'content-type': 'application/json'});
+  return http.Response(
+    jsonEncode(body),
+    body.containsKey('error') ? 404 : 200,
+    headers: {'content-type': 'application/json'},
+  );
 });
 
 /// A throwaway mailbox with sample letters. [now] keeps them relative to today.
@@ -53,8 +60,18 @@ Future<StoredData> demoData(AppSettings settings, DateTime now) async {
     for (var i = 0; i < samples.length; i++)
       Letter(
         id: i + 1,
-        openedAt: DateTime(now.year, now.month, now.day, 9).subtract(Duration(days: samples[i].$1)),
-        receivedAt: DateTime(now.year, now.month, now.day, 8).subtract(Duration(days: samples[i].$1 + 1)),
+        openedAt: DateTime(
+          now.year,
+          now.month,
+          now.day,
+          9,
+        ).subtract(Duration(days: samples[i].$1)),
+        receivedAt: DateTime(
+          now.year,
+          now.month,
+          now.day,
+          8,
+        ).subtract(Duration(days: samples[i].$1 + 1)),
         content: LetterContent(message: samples[i].$2, name: samples[i].$3),
       ),
   ];
@@ -65,13 +82,19 @@ Future<StoredData> demoData(AppSettings settings, DateTime now) async {
       id: 101,
       receivedAt: now.subtract(const Duration(hours: 5)),
       revealDay: today + 1,
-      content: const LetterContent(message: 'Thinking of you today', name: 'Mia'),
+      content: const LetterContent(
+        message: 'Thinking of you today',
+        name: 'Mia',
+      ),
     ),
     Letter(
       id: 102,
       receivedAt: now.subtract(const Duration(hours: 2)),
       revealDay: today + 2,
-      content: const LetterContent(message: 'See you at the weekend!', name: ''),
+      content: const LetterContent(
+        message: 'See you at the weekend!',
+        name: '',
+      ),
     ),
   ]);
   return StoredData(account: account, settings: settings, letters: letters);

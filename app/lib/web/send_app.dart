@@ -10,11 +10,17 @@ import 'turnstile.dart';
 final _mailboxPath = RegExp(r'^/m/([a-z0-9]{6,32})/?$');
 
 /// Codes are typed by people: ignore case, dashes and spaces.
-String normalizeCode(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+String normalizeCode(String s) =>
+    s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
 /// The sending website. `/` asks for a code; `/m/<code>` is that person's mailbox, shown in their look.
 class SendApp extends StatefulWidget {
-  const SendApp({super.key, required this.path, required this.api, this.navigate = goTo});
+  const SendApp({
+    super.key,
+    required this.path,
+    required this.api,
+    this.navigate = goTo,
+  });
 
   final String path;
   final SiteApi api;
@@ -46,7 +52,10 @@ class _SendAppState extends State<SendApp> {
         pageBuilder: (_, _, _) => widget.path == '/admin'
             ? AdminPage(api: widget.api)
             : id == null
-            ? _Frame(look: _look, child: _Landing(look: _look, navigate: widget.navigate))
+            ? _Frame(
+                look: _look,
+                child: _Landing(look: _look, navigate: widget.navigate),
+              )
             : _MailboxPage(
                 id: id,
                 api: widget.api,
@@ -87,14 +96,20 @@ class _Frame extends StatelessWidget {
                     child: Text(
                       'Verba Amicorum',
                       textAlign: TextAlign.center,
-                      style: text.headlineMedium?.copyWith(color: scheme.primary, fontFamily: look.font.family),
+                      style: text.headlineMedium?.copyWith(
+                        color: scheme.primary,
+                        fontFamily: look.font.family,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     'Words from friends.',
                     textAlign: TextAlign.center,
-                    style: text.titleMedium?.copyWith(color: scheme.onSurfaceVariant, fontFamily: look.font.family),
+                    style: text.titleMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontFamily: look.font.family,
+                    ),
                   ),
                   const SizedBox(height: 28),
                   child,
@@ -120,14 +135,25 @@ class _Paper extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 20, offset: Offset(0, 8))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 20,
+            offset: Offset(0, 8),
+          ),
+        ],
       ),
       child: StyledSurface(
         bg: look.bg,
         radius: 16,
         padding: const EdgeInsets.all(22),
         child: DefaultTextStyle.merge(
-          style: TextStyle(fontFamily: look.font.family, color: look.bg.ink, fontSize: 18, height: 1.4),
+          style: TextStyle(
+            fontFamily: look.font.family,
+            color: look.bg.ink,
+            fontSize: 18,
+            height: 1.4,
+          ),
           child: child,
         ),
       ),
@@ -166,7 +192,9 @@ class _PaperField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = look.bg.ink, soft = look.bg.inkSoft;
-    final line = UnderlineInputBorder(borderSide: BorderSide(color: ink.withValues(alpha: 0.35)));
+    final line = UnderlineInputBorder(
+      borderSide: BorderSide(color: ink.withValues(alpha: 0.35)),
+    );
     return Theme(
       data: Theme.of(context).copyWith(
         textSelectionTheme: TextSelectionThemeData(
@@ -185,20 +213,40 @@ class _PaperField extends StatelessWidget {
         onChanged: onChanged,
         onSubmitted: onSubmitted,
         cursorColor: ink,
-        style: TextStyle(fontFamily: look.font.family, color: ink, fontSize: 21, height: 1.35, letterSpacing: letterSpacing),
+        style: TextStyle(
+          fontFamily: look.font.family,
+          color: ink,
+          fontSize: 21,
+          height: 1.35,
+          letterSpacing: letterSpacing,
+        ),
         decoration: InputDecoration(
           labelText: label,
           floatingLabelBehavior: FloatingLabelBehavior.always,
           hintText: hint,
           labelStyle: TextStyle(fontFamily: 'Lato', color: soft, fontSize: 15),
-          floatingLabelStyle: TextStyle(fontFamily: 'Lato', color: soft, fontSize: 15),
-          hintStyle: TextStyle(fontFamily: look.font.family, color: ink.withValues(alpha: 0.45), fontSize: 21),
+          floatingLabelStyle: TextStyle(
+            fontFamily: 'Lato',
+            color: soft,
+            fontSize: 15,
+          ),
+          hintStyle: TextStyle(
+            fontFamily: look.font.family,
+            color: ink.withValues(alpha: 0.45),
+            fontSize: 21,
+          ),
           enabledBorder: line,
-          focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: ink, width: 2)),
+          focusedBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: ink, width: 2),
+          ),
           border: line,
           filled: false,
           contentPadding: const EdgeInsets.only(top: 18, bottom: 8),
-          counterStyle: TextStyle(fontFamily: 'Lato', color: soft, fontSize: 12),
+          counterStyle: TextStyle(
+            fontFamily: 'Lato',
+            color: soft,
+            fontSize: 12,
+          ),
         ),
       ),
     );
@@ -206,7 +254,12 @@ class _PaperField extends StatelessWidget {
 }
 
 class _Note extends StatelessWidget {
-  const _Note({required this.look, required this.title, required this.body, this.action});
+  const _Note({
+    required this.look,
+    required this.title,
+    required this.body,
+    this.action,
+  });
 
   final SiteLook look;
   final String title;
@@ -220,7 +273,10 @@ class _Note extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 8),
           Text(body, style: TextStyle(color: look.bg.inkSoft)),
           if (action != null) ...[const SizedBox(height: 12), action!],
@@ -290,7 +346,11 @@ class _LandingState extends State<_Landing> {
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!, style: TextStyle(color: scheme.error), textAlign: TextAlign.center),
+          Text(
+            _error!,
+            style: TextStyle(color: scheme.error),
+            textAlign: TextAlign.center,
+          ),
         ],
         const SizedBox(height: 20),
         FilledButton(onPressed: _go, child: const Text('Continue')),
@@ -364,15 +424,22 @@ class _MailboxPageState extends State<_MailboxPage> {
       setState(() {
         _info = info;
         _resetsAt = info.resetsAt;
-        _phase = info.paused ? _Phase.paused : (info.full ? _Phase.full : _Phase.writing);
+        _phase = info.paused
+            ? _Phase.paused
+            : (info.full ? _Phase.full : _Phase.writing);
       });
     } on SiteException catch (e) {
       if (!mounted) return;
-      setState(() => _phase = e.status == 404 || e.status == 429 ? _Phase.missing : _Phase.failed);
+      setState(
+        () => _phase = e.status == 404 || e.status == 429
+            ? _Phase.missing
+            : _Phase.failed,
+      );
     }
   }
 
-  bool get _canSend => !_sending && _token != null && _message.text.trim().isNotEmpty;
+  bool get _canSend =>
+      !_sending && _token != null && _message.text.trim().isNotEmpty;
 
   Future<void> _send() async {
     final info = _info!;
@@ -400,7 +467,9 @@ class _MailboxPageState extends State<_MailboxPage> {
         case 'mailbox_full':
           final r = e.body['resetsAt'];
           setState(() {
-            _resetsAt = r is String ? DateTime.tryParse(r)?.toLocal() : _resetsAt;
+            _resetsAt = r is String
+                ? DateTime.tryParse(r)?.toLocal()
+                : _resetsAt;
             _phase = _Phase.full;
           });
           return;
@@ -408,7 +477,8 @@ class _MailboxPageState extends State<_MailboxPage> {
           setState(() => _phase = _Phase.paused);
           return;
         case 'rate_limited':
-          _error = "You've sent a lot of letters in the last hour. Try again later.";
+          _error =
+              "You've sent a lot of letters in the last hour. Try again later.";
         case 'bad_captcha':
           _error = 'The human check failed. Try again.';
         default:
@@ -433,14 +503,23 @@ class _MailboxPageState extends State<_MailboxPage> {
       child: switch (_phase) {
         _Phase.loading => Padding(
           padding: const EdgeInsets.all(24),
-          child: Center(child: Text('Opening mailbox…', style: TextStyle(color: scheme.onSurfaceVariant))),
+          child: Center(
+            child: Text(
+              'Opening mailbox…',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+          ),
         ),
         _Phase.missing => _Note(
           look: look,
           title: 'Code not found',
-          body: 'Check the code and try again. It may have been replaced by its owner.',
+          body:
+              'Check the code and try again. It may have been replaced by its owner.',
           action: TextButton(
-            style: TextButton.styleFrom(foregroundColor: look.bg.ink, padding: EdgeInsets.zero),
+            style: TextButton.styleFrom(
+              foregroundColor: look.bg.ink,
+              padding: EdgeInsets.zero,
+            ),
             onPressed: () => widget.navigate('/'),
             child: const Text('Enter another code'),
           ),
@@ -481,7 +560,9 @@ class _MailboxPageState extends State<_MailboxPage> {
         Text(
           'Letter sent',
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(color: scheme.onSurface),
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(color: scheme.onSurface),
         ),
         const SizedBox(height: 16),
         _Paper(
@@ -491,10 +572,22 @@ class _MailboxPageState extends State<_MailboxPage> {
             children: [
               SelectableText(
                 _sentMessage,
-                style: TextStyle(fontFamily: family, fontSize: 26, height: 1.25, color: look.bg.ink),
+                style: TextStyle(
+                  fontFamily: family,
+                  fontSize: 26,
+                  height: 1.25,
+                  color: look.bg.ink,
+                ),
               ),
               const SizedBox(height: 12),
-              Text('from $name', style: TextStyle(fontFamily: family, fontSize: 19, color: look.bg.inkSoft)),
+              Text(
+                'from $name',
+                style: TextStyle(
+                  fontFamily: family,
+                  fontSize: 19,
+                  color: look.bg.inkSoft,
+                ),
+              ),
             ],
           ),
         ),
@@ -548,8 +641,17 @@ class _MailboxPageState extends State<_MailboxPage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Letters this week', style: TextStyle(fontWeight: FontWeight.w500, color: scheme.onSurface)),
-            Text('${info.count} of ${info.capacity}', style: TextStyle(color: scheme.onSurfaceVariant)),
+            Text(
+              'Letters this week',
+              style: TextStyle(
+                fontWeight: FontWeight.w500,
+                color: scheme.onSurface,
+              ),
+            ),
+            Text(
+              '${info.count} of ${info.capacity}',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -604,10 +706,17 @@ class _MailboxPageState extends State<_MailboxPage> {
           ),
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text(_error!, style: TextStyle(color: scheme.error), textAlign: TextAlign.center),
+          Text(
+            _error!,
+            style: TextStyle(color: scheme.error),
+            textAlign: TextAlign.center,
+          ),
         ],
         const SizedBox(height: 12),
-        FilledButton(onPressed: _canSend ? _send : null, child: const Text('Send letter')),
+        FilledButton(
+          onPressed: _canSend ? _send : null,
+          child: const Text('Send letter'),
+        ),
         if (_sending) ...[
           const SizedBox(height: 12),
           Text(
@@ -622,7 +731,28 @@ class _MailboxPageState extends State<_MailboxPage> {
 }
 
 String _dayName(DateTime d) {
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const days = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   return '${days[d.weekday - 1]}, ${months[d.month - 1]} ${d.day}';
 }

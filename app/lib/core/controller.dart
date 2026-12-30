@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
@@ -62,7 +63,8 @@ class AppController extends ChangeNotifier {
 
   Timer? _poll;
 
-  ApiClient get _api => ApiClient(account!.serverUrl, token: account!.token, client: _httpClient);
+  ApiClient get _api =>
+      ApiClient(account!.serverUrl, token: account!.token, client: _httpClient);
 
   Future<void> init() async {
     final data = await _storage.load();
@@ -72,8 +74,8 @@ class AppController extends ChangeNotifier {
     letters = _sorted(data.letters);
     notifyListeners();
     final u = updater;
-    if (u != null && u.canSelfUpdate) {
-      unawaited(u.cleanUp());
+    if (u != null && u.canCheck) {
+      if (u.canSelfUpdate) unawaited(u.cleanUp());
       unawaited(checkForUpdate(silent: true));
     }
     if (account != null) {
@@ -107,14 +109,27 @@ class AppController extends ChangeNotifier {
   /// Looks for a newer release. [silent] hides "no update" and network errors.
   Future<void> checkForUpdate({bool silent = false}) async {
     final u = updater;
-    if (u == null || !u.canSelfUpdate) return;
+    if (u == null || !u.canCheck) return;
     try {
       update = await u.check(appVersion);
-      if (update == null && !silent) error = 'You have the latest version ($appVersion).';
+      if (update == null && !silent)
+        error = 'You have the latest version ($appVersion).';
     } on Object catch (e) {
       if (!silent) error = 'Could not check for updates: $e';
     }
     notifyListeners();
+  }
+
+  /// Android: opens the APK in the browser, which downloads it; the person then installs it themselves.
+  Future<void> downloadUpdate() async {
+    final url = update?.apkUrl;
+    if (url == null) return;
+    try {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } on Object catch (e) {
+      error = 'Could not open the download: $e';
+      notifyListeners();
+    }
   }
 
   /// Downloads the update, swaps it in (your data is not touched) and restarts the app.
@@ -149,7 +164,10 @@ class AppController extends ChangeNotifier {
         await SharePlus.instance.share(ShareParams(files: [XFile(f.path)]));
         return null;
       }
-      final f = await writeExport(buildExportCsv(letters: letters, settings: settings, now: now), now: now);
+      final f = await writeExport(
+        buildExportCsv(letters: letters, settings: settings, now: now),
+        now: now,
+      );
       return f.path;
     } on Object catch (e) {
       error = 'Could not export: $e';
@@ -171,13 +189,21 @@ class AppController extends ChangeNotifier {
 
   void clearError() => error = null;
 
-  Future<void> _persist() =>
-      _storage.save(StoredData(account: account, settings: settings, letters: letters, sentLook: _sentLook));
+  Future<void> _persist() => _storage.save(
+    StoredData(
+      account: account,
+      settings: settings,
+      letters: letters,
+      sentLook: _sentLook,
+    ),
+  );
 
   /// Newest first: by when it was opened, then by when it arrived.
   static List<Letter> _sorted(Iterable<Letter> all) => [...all]
     ..sort((a, b) {
-      final byOpen = (b.openedAt ?? b.receivedAt).compareTo(a.openedAt ?? a.receivedAt);
+      final byOpen = (b.openedAt ?? b.receivedAt).compareTo(
+        a.openedAt ?? a.receivedAt,
+      );
       return byOpen != 0 ? byOpen : b.id.compareTo(a.id);
     });
 
@@ -186,14 +212,21 @@ class AppController extends ChangeNotifier {
     final now = _clock();
     for (final l in letters) {
       final d = l.openedAt;
-      if (d != null && d.year == now.year && d.month == now.month && d.day == now.day) return l;
+      if (d != null &&
+          d.year == now.year &&
+          d.month == now.month &&
+          d.day == now.day)
+        return l;
     }
     return null;
   }
 
   /// Letters downloaded but not opened yet, in the order they open (one a day).
   List<Letter> get waiting =>
-      [for (final l in letters) if (!l.opened) l]..sort((a, b) {
+      [
+        for (final l in letters)
+          if (!l.opened) l,
+      ]..sort((a, b) {
         final byDay = a.revealDay.compareTo(b.revealDay);
         return byDay != 0 ? byDay : a.id.compareTo(b.id);
       });
@@ -230,10 +263,14 @@ class AppController extends ChangeNotifier {
   }
 
   /// Creates your mailbox on [serverInput] with a fresh key pair and a one-time [inviteCode].
-  Future<void> createMailbox(String serverInput, {required String inviteCode}) => _guard(() async {
+  Future<void> createMailbox(
+    String serverInput, {
+    required String inviteCode,
+  }) => _guard(() async {
     final server = normalizeServerUrl(serverInput);
     if (server == null) {
-      error = 'Enter a server address like https://verba-amicorum.example.workers.dev';
+      error =
+          'Enter a server address like https://verba-amicorum.example.workers.dev';
       return;
     }
     if (inviteCode.trim().isEmpty) {
@@ -247,7 +284,9 @@ class AppController extends ChangeNotifier {
       inviteCode: inviteCode.trim(),
       client: _httpClient,
     );
-    await _adopt(Account(serverUrl: server, id: reg.id, token: reg.token, keys: keys));
+    await _adopt(
+      Account(serverUrl: server, id: reg.id, token: reg.token, keys: keys),
+    );
   });
 
   /// Restores a mailbox from a backup code. Letters already opened are not part of it:
@@ -304,16 +343,20 @@ class AppController extends ChangeNotifier {
     for (final r in remote) {
       final l = local[r.id];
       if (l == null) {
-        next.add(Letter(
-          id: r.id,
-          receivedAt: r.receivedAt,
-          openedAt: r.openedAt == null ? null : _shownOn(r.revealDay),
-          revealDay: r.revealDay,
-          content: await _decrypt(r),
-        ));
+        next.add(
+          Letter(
+            id: r.id,
+            receivedAt: r.receivedAt,
+            openedAt: r.openedAt == null ? null : _shownOn(r.revealDay),
+            revealDay: r.revealDay,
+            content: await _decrypt(r),
+          ),
+        );
         changed = true;
       } else if (!l.opened && r.openedAt != null) {
-        next[next.indexOf(l)] = l.markOpened(_shownOn(r.revealDay)); // opened on another device
+        next[next.indexOf(l)] = l.markOpened(
+          _shownOn(r.revealDay),
+        ); // opened on another device
         changed = true;
       }
     }
@@ -337,7 +380,12 @@ class AppController extends ChangeNotifier {
 
   Future<LetterContent?> _decrypt(RemoteLetter r) async {
     try {
-      return await LetterCrypto.decrypt(keys: account!.keys, epk: r.epk, nonce: r.nonce, ct: r.ct);
+      return await LetterCrypto.decrypt(
+        keys: account!.keys,
+        epk: r.epk,
+        nonce: r.nonce,
+        ct: r.ct,
+      );
     } on Object {
       return null;
     }
@@ -347,7 +395,9 @@ class AppController extends ChangeNotifier {
   /// appears on the day it was meant for. Today's is stamped with the current time.
   DateTime _shownOn(int revealDay) {
     final now = _clock();
-    return revealDay <= 0 || revealDay >= dayIndexOf(now) ? now : dateOfDay(revealDay);
+    return revealDay <= 0 || revealDay >= dayIndexOf(now)
+        ? now
+        : dateOfDay(revealDay);
   }
 
   /// Shows what is due: the letter of today, and the letters of any earlier days the app was closed for,
@@ -356,7 +406,10 @@ class AppController extends ChangeNotifier {
   Future<void> _openDue() async {
     if (account == null) return;
     final today = dayIndexOf(_clock());
-    final used = {for (final l in letters) if (l.openedAt != null) dayIndexOf(l.openedAt!)};
+    final used = {
+      for (final l in letters)
+        if (l.openedAt != null) dayIndexOf(l.openedAt!),
+    };
     final shown = <int>[];
     var next = [...letters];
     for (final l in waiting) {
@@ -367,7 +420,12 @@ class AppController extends ChangeNotifier {
       if (day > today) continue;
       used.add(day);
       shown.add(l.id);
-      next = [for (final x in next) x.id == l.id ? x.markOpened(day == today ? _clock() : dateOfDay(day)) : x];
+      next = [
+        for (final x in next)
+          x.id == l.id
+              ? x.markOpened(day == today ? _clock() : dateOfDay(day))
+              : x,
+      ];
     }
     if (shown.isEmpty) return;
     letters = _sorted(next);
@@ -387,7 +445,8 @@ class AppController extends ChangeNotifier {
     } on FormatException catch (e) {
       return e.message;
     }
-    String key(Letter l) => '${l.receivedAt.millisecondsSinceEpoch}|${l.content?.name}|${l.content?.message}';
+    String key(Letter l) =>
+        '${l.receivedAt.millisecondsSinceEpoch}|${l.content?.name}|${l.content?.message}';
     final have = {for (final l in letters) key(l): l};
     var nextId = letters.fold<int>(0, (m, l) => l.id < m ? l.id : m) - 1;
     final next = [...letters];
@@ -405,7 +464,9 @@ class AppController extends ChangeNotifier {
         have[key(made)] = made;
         added++;
       } else if (!existing.opened) {
-        next[next.indexOf(existing)] = existing.markOpened(l.openedAt!); // opened on the other device
+        next[next.indexOf(existing)] = existing.markOpened(
+          l.openedAt!,
+        ); // opened on the other device
         updated++;
       } else {
         same++;
@@ -427,7 +488,8 @@ class AppController extends ChangeNotifier {
       letterFont: pick(LetterFont.values, s['letter_font']),
       letterBg: pick(LetterBg.values, s['letter_background']),
     );
-    if (newSettings.siteLook != settings.siteLook || newSettings.style != settings.style) {
+    if (newSettings.siteLook != settings.siteLook ||
+        newSettings.style != settings.style) {
       settings = newSettings;
       restored = true;
     }
@@ -482,7 +544,13 @@ class AppController extends ChangeNotifier {
     var id = -1;
     letters = _sorted([
       for (final l in letters)
-        if (l.opened) Letter(id: id--, receivedAt: l.receivedAt, openedAt: l.openedAt, content: l.content),
+        if (l.opened)
+          Letter(
+            id: id--,
+            receivedAt: l.receivedAt,
+            openedAt: l.openedAt,
+            content: l.content,
+          ),
     ]);
     mailboxRemoved = false;
     account = null;

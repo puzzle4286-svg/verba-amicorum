@@ -24,14 +24,20 @@ Future<void> main() async {
     await storage.save(await demoData(old.settings, DateTime.now()));
     controller = AppController(storage, httpClient: demoClient());
   } else {
-    // Only the Linux install updates itself. A phone gets new versions by installing the new APK.
-    controller = AppController(FileStorage(), updater: Platform.isLinux ? Updater() : null);
+    // Linux updates itself. Android only shows a banner that opens the new APK for the person to install.
+    controller = AppController(
+      FileStorage(),
+      updater: Platform.isLinux || Platform.isAndroid ? Updater() : null,
+    );
   }
   await controller.init();
   // When the window is closed, tell the server about a changed look before quitting (a few seconds at most).
   AppLifecycleListener(
     onExitRequested: () async {
-      await controller.syncLook().timeout(const Duration(seconds: 4), onTimeout: () {});
+      await controller.syncLook().timeout(
+        const Duration(seconds: 4),
+        onTimeout: () {},
+      );
       return ui.AppExitResponse.exit;
     },
     // On a phone the app is never "closed": tell the server about a changed look when it goes to the
@@ -64,7 +70,8 @@ class VerbaApp extends StatelessWidget {
           ),
           builder: filter == null
               ? null
-              : (context, child) => ColorFiltered(colorFilter: filter, child: child),
+              : (context, child) =>
+                    ColorFiltered(colorFilter: filter, child: child),
           home: controller.account == null
               ? SetupScreen(controller: controller)
               : HomeShell(controller: controller),

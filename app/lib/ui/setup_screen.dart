@@ -65,8 +65,14 @@ class _SetupScreenState extends State<SetupScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, field.text), child: const Text('Restore')),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, field.text),
+            child: const Text('Restore'),
+          ),
         ],
       ),
     );
@@ -89,12 +95,17 @@ class _SetupScreenState extends State<SetupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Verba Amicorum', style: text.headlineSmall?.copyWith(color: scheme.primary)),
+                  Text(
+                    'Verba Amicorum',
+                    style: text.headlineSmall?.copyWith(color: scheme.primary),
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     'Get a private code and link. People can leave you a short letter, '
                     'and you open one letter a day.',
-                    style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   // A build that knows its server doesn't ask; the field is one tap away.
@@ -118,14 +129,24 @@ class _SetupScreenState extends State<SetupScreen> {
                       border: OutlineInputBorder(),
                       labelText: 'Invite code',
                       hintText: 'e.g. ABCD-EFGH-JKMN',
-                      helperText: 'One-time code from whoever runs the server. It works once.',
+                      helperText:
+                          'One-time code from whoever runs the server. It works once.',
                     ),
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
-                    onPressed: c.busy ? null : () => c.createMailbox(_server.text, inviteCode: _invite.text),
+                    onPressed: c.busy
+                        ? null
+                        : () => c.createMailbox(
+                            _server.text,
+                            inviteCode: _invite.text,
+                          ),
                     child: c.busy
-                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Text('Create my mailbox'),
                   ),
                   const SizedBox(height: 8),

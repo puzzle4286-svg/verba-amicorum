@@ -14,7 +14,9 @@ final _formulaStart = RegExp("^'*[=+\\-@\\t\\r]");
 String _cell(String v) {
   // The extra quote is added to such a cell, and import removes exactly one, so text round-trips.
   final text = _formulaStart.hasMatch(v) ? "'$v" : v;
-  return text.contains(RegExp(r'[",\n\r]')) ? '"${text.replaceAll('"', '""')}"' : text;
+  return text.contains(RegExp(r'[",\n\r]'))
+      ? '"${text.replaceAll('"', '""')}"'
+      : text;
 }
 
 String _row(List<String> cells) => cells.map(_cell).join(',');
@@ -24,9 +26,22 @@ String _iso(DateTime d) => d.toUtc().toIso8601String();
 /// One CSV with the settings, then every opened letter (newest first). Letters not opened yet are
 /// not included: they are still on the server, or come with the next download.
 /// The private key, token and backup key are never included.
-String buildExportCsv({required List<Letter> letters, required AppSettings settings, required DateTime now}) {
+String buildExportCsv({
+  required List<Letter> letters,
+  required AppSettings settings,
+  required DateTime now,
+}) {
   final out = <String>[
-    _row(['type', 'id', 'opened_at', 'received_at', 'author', 'message', 'setting', 'value']),
+    _row([
+      'type',
+      'id',
+      'opened_at',
+      'received_at',
+      'author',
+      'message',
+      'setting',
+      'value',
+    ]),
     _row(['export', '', _iso(now), '', '', '', '', '']),
     for (final e in {
       'appearance': settings.appearance.name,
@@ -52,15 +67,24 @@ String buildExportCsv({required List<Letter> letters, required AppSettings setti
 }
 
 /// Saves the CSV to the Downloads folder (or the home folder) and returns the file.
-Future<File> writeExport(String csv, {required DateTime now, Directory? dir}) async {
+Future<File> writeExport(
+  String csv, {
+  required DateTime now,
+  Directory? dir,
+}) async {
   final target =
-      dir ?? await getDownloadsDirectory() ?? Directory(Platform.environment['HOME'] ?? Directory.current.path);
+      dir ??
+      await getDownloadsDirectory() ??
+      Directory(Platform.environment['HOME'] ?? Directory.current.path);
   await target.create(recursive: true);
   String two(int n) => n.toString().padLeft(2, '0');
-  final name = 'verba-amicorum-export-${now.year}-${two(now.month)}-${two(now.day)}';
+  final name =
+      'verba-amicorum-export-${now.year}-${two(now.month)}-${two(now.day)}';
   var f = File('${target.path}/$name.csv');
   for (var i = 2; await f.exists(); i++) {
-    f = File('${target.path}/$name-$i.csv'); // never overwrite an earlier export
+    f = File(
+      '${target.path}/$name-$i.csv',
+    ); // never overwrite an earlier export
   }
   await f.writeAsString(csv);
   return f;
@@ -70,7 +94,11 @@ Future<File> writeExport(String csv, {required DateTime now, Directory? dir}) as
 
 /// What an exported CSV holds.
 class ImportedFile {
-  const ImportedFile({required this.letters, required this.settings, required this.skipped});
+  const ImportedFile({
+    required this.letters,
+    required this.settings,
+    required this.skipped,
+  });
 
   /// Opened letters with their dates.
   final List<Letter> letters;
@@ -125,7 +153,10 @@ List<List<String>> _parseCsv(String text) {
 }
 
 /// Undoes the spreadsheet-safety prefix added on export.
-String _uncell(String v) => v.startsWith("'") && _formulaStart.hasMatch(v.substring(1)) ? v.substring(1) : v;
+String _uncell(String v) =>
+    v.startsWith("'") && _formulaStart.hasMatch(v.substring(1))
+    ? v.substring(1)
+    : v;
 
 /// Reads a file made by [buildExportCsv]. Throws [FormatException] if it is not one.
 ImportedFile parseExportCsv(String csv) {
@@ -133,7 +164,13 @@ ImportedFile parseExportCsv(String csv) {
   if (rows.isEmpty) throw const FormatException('The file is empty.');
   final header = rows.first;
   final col = {for (var i = 0; i < header.length; i++) header[i].trim(): i};
-  if (!['type', 'received_at', 'message', 'setting', 'value'].every(col.containsKey)) {
+  if (![
+    'type',
+    'received_at',
+    'message',
+    'setting',
+    'value',
+  ].every(col.containsKey)) {
     throw const FormatException('This is not a Verba Amicorum export.');
   }
   String at(List<String> r, String name) {
@@ -152,16 +189,20 @@ ImportedFile parseExportCsv(String csv) {
         final received = DateTime.tryParse(at(r, 'received_at'));
         final opened = DateTime.tryParse(at(r, 'opened_at'));
         final message = at(r, 'message');
-        if (received == null || opened == null || message == '(could not be decrypted)') {
+        if (received == null ||
+            opened == null ||
+            message == '(could not be decrypted)') {
           skipped++;
           continue;
         }
-        letters.add(Letter(
-          id: 0, // given a number of its own when merged
-          receivedAt: received.toLocal(),
-          openedAt: opened.toLocal(),
-          content: LetterContent(message: message, name: at(r, 'author')),
-        ));
+        letters.add(
+          Letter(
+            id: 0, // given a number of its own when merged
+            receivedAt: received.toLocal(),
+            openedAt: opened.toLocal(),
+            content: LetterContent(message: message, name: at(r, 'author')),
+          ),
+        );
     }
   }
   return ImportedFile(letters: letters, settings: settings, skipped: skipped);

@@ -9,7 +9,6 @@ import '../theme/letter_style.dart';
 import 'common.dart';
 import 'expandable_wrap.dart';
 
-
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.controller});
 
@@ -24,7 +23,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _import() async {
     final file = await openFile(
-      acceptedTypeGroups: const [XTypeGroup(label: 'CSV', extensions: ['csv'])],
+      acceptedTypeGroups: const [
+        XTypeGroup(label: 'CSV', extensions: ['csv']),
+      ],
     );
     if (file == null) return;
     final message = await c.importCsv(await file.readAsString());
@@ -43,7 +44,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'ones stop working. Your invite is not used up.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
@@ -70,8 +74,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'Use this if your code ends up somewhere it should not be.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Make new code')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Make new code'),
+          ),
         ],
       ),
     );
@@ -90,7 +100,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'be read again if you restore with the backup key. Copy the backup key first.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.error,
@@ -118,7 +131,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final scheme = Theme.of(context).colorScheme;
         final a = c.account!;
         final theme = Theme.of(context);
-        final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+        final muted = theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        );
         return ListView(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           children: [
@@ -146,7 +161,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
               selected: {s.appearance},
-              onSelectionChanged: (v) => c.updateSettings(s.copyWith(appearance: v.first)),
+              onSelectionChanged: (v) =>
+                  c.updateSettings(s.copyWith(appearance: v.first)),
             ),
             const SizedBox(height: 16),
             const SettingsSubheading('Style'),
@@ -176,7 +192,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                   selected: {s.style},
-                  onSelectionChanged: (v) => c.updateSettings(s.copyWith(style: v.first)),
+                  onSelectionChanged: (v) =>
+                      c.updateSettings(s.copyWith(style: v.first)),
                 );
               },
             ),
@@ -219,7 +236,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontStyle: FontStyle.italic,
                 color: scheme.onSurfaceVariant,
               ),
-              itemExtent: 180,
+              itemExtent: 172,
               selectedIndex: LetterFont.values.indexOf(s.letterFont),
               children: [
                 for (final f in LetterFont.values)
@@ -227,6 +244,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     label: f.label,
                     fontFamily: f.family,
                     bg: s.letterBg,
+                    neutral: true,
                     selected: f == s.letterFont,
                     onTap: () => c.updateSettings(s.copyWith(letterFont: f)),
                   ),
@@ -239,7 +257,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 fontStyle: FontStyle.italic,
                 color: scheme.onSurfaceVariant,
               ),
-              itemExtent: 180,
+              itemExtent: 172,
               selectedIndex: LetterBg.values.indexOf(s.letterBg),
               children: [
                 for (final b in LetterBg.values)
@@ -261,7 +279,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.pause_circle_outline),
               title: const Text('Pause mailbox'),
-              subtitle: const Text('Nobody can send you letters until you turn this off.'),
+              subtitle: const Text(
+                'Nobody can send you letters while it is on.',
+              ),
               value: c.status?.paused ?? false,
               onChanged: c.busy || c.status == null ? null : c.setPaused,
             ),
@@ -269,7 +289,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.link),
               title: const Text('New code and link'),
-              subtitle: const Text('Replace them if they got out. Your letters are kept.'),
+              subtitle: const Text(
+                'Use this if they got out. Letters are kept.',
+              ),
               trailing: const Icon(Icons.chevron_right),
               enabled: !c.busy,
               onTap: _newLink,
@@ -282,33 +304,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(Icons.key),
               title: const Text('Backup key'),
               subtitle: const Text(
-                'Brings your mailbox back on a new device, which then downloads the letters the '
-                'server still holds. Opened letters older than that come with Import. Keep it private.',
+                'Restores this mailbox on another device. Keep it private.',
               ),
               trailing: const Icon(Icons.copy),
-              onTap: () => copyText(context, a.backupCode(), 'Backup key copied'),
+              onTap: () =>
+                  copyText(context, a.backupCode(), 'Backup key copied'),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.file_download_outlined),
               title: const Text('Export to CSV'),
-              subtitle: const Text(
-                'Saves your opened letters and settings to your Downloads folder. '
-                'Your keys are not included.',
-              ),
+              subtitle: const Text('Saves your letters and settings.'),
               onTap: () async {
                 final path = await c.exportCsv();
-                if (path != null && context.mounted) snack(context, 'Saved to $path');
+                if (path != null && context.mounted)
+                  snack(context, 'Saved to $path');
               },
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.file_upload_outlined),
               title: const Text('Import from CSV'),
-              subtitle: const Text(
-                'Adds the letters and settings from a file you exported on another device. '
-                'Letters you already have are not added twice.',
-              ),
+              subtitle: const Text('Adds letters from an export.'),
               enabled: !c.busy,
               onTap: _import,
             ),
@@ -318,7 +335,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               textColor: scheme.error,
               leading: const Icon(Icons.restart_alt),
               title: const Text('Reset mailbox'),
-              subtitle: const Text('Deletes every letter and gives you a new code.'),
+              subtitle: const Text(
+                'Deletes all letters and gives you a new code.',
+              ),
               enabled: !c.busy,
               onTap: _reset,
             ),
@@ -328,53 +347,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
               textColor: scheme.error,
               leading: const Icon(Icons.delete_outline),
               title: const Text('Forget this mailbox'),
-              subtitle: const Text('Removes it and its opened letters from this device.'),
+              subtitle: const Text('Removes it from this device.'),
               onTap: _forget,
             ),
             const SizedBox(height: 16),
-            const SettingsHeading('Updates'),
-            const SizedBox(height: 4),
-            if (c.update != null)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.system_update_alt),
-                title: Text('Update to ${c.update!.version}'),
-                subtitle: const Text('Downloads, checks and installs it, then restarts. Your data is kept.'),
-                enabled: !c.updating,
-                onTap: c.installUpdate,
-              )
-            else
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.system_update_alt),
-                title: const Text('Check for updates now'),
-                subtitle: Text(
-                  c.updater?.canSelfUpdate ?? false
-                      ? 'You have version $appVersion. The app also checks when it starts.'
-                      : 'Only a copy made by the install script can update itself.',
+            if (!(c.updater?.android ?? false)) ...[
+              const SettingsHeading('Updates'),
+              const SizedBox(height: 4),
+              if (c.update != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.system_update_alt),
+                  title: Text('Update to ${c.update!.version}'),
+                  subtitle: const Text(
+                    'Downloads, checks and installs it, then restarts. Your data is kept.',
+                  ),
+                  enabled: !c.updating,
+                  onTap: c.installUpdate,
+                )
+              else
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.system_update_alt),
+                  title: const Text('Check for updates now'),
+                  subtitle: Text(
+                    c.updater?.canSelfUpdate ?? false
+                        ? 'You have version $appVersion. The app also checks when it starts.'
+                        : 'Only a copy made by the install script can update itself.',
+                  ),
+                  enabled: c.updater?.canSelfUpdate ?? false,
+                  onTap: () => c.checkForUpdate(),
                 ),
-                enabled: c.updater?.canSelfUpdate ?? false,
-                onTap: () => c.checkForUpdate(),
-              ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
             const Divider(),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.info_outline),
               title: const Text('Verba Amicorum'),
               subtitle: const Text(
-                'Version $appVersion\nLetters are encrypted before they leave the sender.',
-              ),
-            ),
-            const ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.shield_outlined),
-              title: Text('What the server keeps'),
-              subtitle: Text(
-                'Letters, encrypted, until the end of the week after they arrive, whether or not you opened '
-                'the app. Invite codes that nobody uses expire and are deleted. A mailbox whose app has not '
-                'been opened for 6 months is deleted with its letters. No names, emails, message text or IP '
-                'addresses are kept. Details are in the README.',
+                'Version $appVersion\nA mailbox that is not opened for 6 months is deleted.',
               ),
             ),
           ],
@@ -386,7 +398,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 /// 48 px accent circle with its name underneath.
 class _AccentSwatch extends StatelessWidget {
-  const _AccentSwatch({required this.palette, required this.selected, required this.onTap});
+  const _AccentSwatch({
+    required this.palette,
+    required this.selected,
+    required this.onTap,
+  });
 
   final AccentPalette palette;
   final bool selected;
@@ -416,7 +432,9 @@ class _AccentSwatch extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: c,
                   shape: BoxShape.circle,
-                  border: selected ? Border.all(color: theme.colorScheme.onSurface, width: 3) : null,
+                  border: selected
+                      ? Border.all(color: theme.colorScheme.onSurface, width: 3)
+                      : null,
                 ),
                 child: selected ? Icon(Icons.check, color: onColor(c)) : null,
               ),
@@ -446,7 +464,9 @@ class _CodeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(

@@ -39,6 +39,29 @@ void main() {
     return d;
   }
 
+  test('android: finds the APK and only offers it to download', () async {
+    final json = jsonEncode({
+      'tag_name': 'v0.6.0',
+      'assets': [
+        {'name': 'verba-amicorum-android.apk', 'browser_download_url': 'https://github.com/r/verba-amicorum-android.apk'},
+      ],
+    });
+    final u = Updater(client: MockClient((_) async => http.Response(json, 200)), android: true);
+    expect(u.canCheck, isTrue);
+    expect(u.canSelfUpdate, isFalse);
+    final info = (await u.check('0.5.6'))!;
+    expect(info.version, '0.6.0');
+    expect(info.apkUrl.toString(), 'https://github.com/r/verba-amicorum-android.apk');
+    expect(info.tarUrl, isNull);
+    expect(await u.check('0.6.0'), isNull);
+    // A release without the APK offers nothing.
+    final none = Updater(
+      client: MockClient((_) async => http.Response(jsonEncode({'tag_name': 'v0.7.0', 'assets': []}), 200)),
+      android: true,
+    );
+    expect(await none.check('0.6.0'), isNull);
+  });
+
   test('check: finds a newer release, ignores same, missing, and untrusted hosts', () async {
     final root = await Directory.systemTemp.createTemp('verba-amicorum-upd');
     addTearDown(() => root.delete(recursive: true));

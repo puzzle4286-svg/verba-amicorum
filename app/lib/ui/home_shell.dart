@@ -45,7 +45,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       MaterialPageRoute<void>(
         builder: (context) => Scaffold(
           appBar: AppBar(title: const Text('Settings')),
-          body: SafeArea(child: ContentColumn(child: SettingsScreen(controller: c))),
+          body: SafeArea(
+            child: ContentColumn(child: SettingsScreen(controller: c)),
+          ),
         ),
       ),
     );
@@ -55,7 +57,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: ContentColumn(child: TodayScreen(controller: c, onOpenSettings: _openSettings)),
+        child: ContentColumn(
+          child: TodayScreen(controller: c, onOpenSettings: _openSettings),
+        ),
       ),
       bottomNavigationBar: UpdateBar(controller: c),
     );

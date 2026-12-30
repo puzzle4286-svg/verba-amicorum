@@ -15,17 +15,25 @@ Future<void> _loadScript() => _script ??= () {
   if (globalContext.has('turnstile')) return Future<void>.value();
   final done = Completer<void>();
   final s = web.document.createElement('script') as web.HTMLScriptElement
-    ..src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+    ..src =
+        'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
     ..async = true;
   s.onload = ((web.Event _) => done.complete()).toJS;
-  s.onerror = ((web.Event _) => done.completeError(StateError('turnstile failed to load'))).toJS;
+  s.onerror = ((web.Event _) => done.completeError(
+    StateError('turnstile failed to load'),
+  )).toJS;
   web.document.head!.append(s);
   return done.future.timeout(const Duration(seconds: 20));
 }();
 
 /// Cloudflare Turnstile, drawn into a page element that sits on top of the Flutter canvas.
 class TurnstileBox extends StatefulWidget {
-  const TurnstileBox({super.key, required this.siteKey, required this.dark, required this.onToken});
+  const TurnstileBox({
+    super.key,
+    required this.siteKey,
+    required this.dark,
+    required this.onToken,
+  });
 
   final String siteKey;
   final bool dark;
@@ -75,14 +83,18 @@ class TurnstileBoxState extends State<TurnstileBox> {
     widget.onToken(null);
     final id = _widgetId;
     if (id == null) return;
-    globalContext.getProperty<JSObject>('turnstile'.toJS).callMethod<JSAny?>('reset'.toJS, id);
+    globalContext
+        .getProperty<JSObject>('turnstile'.toJS)
+        .callMethod<JSAny?>('reset'.toJS, id);
   }
 
   @override
   void dispose() {
     final id = _widgetId;
     if (id != null) {
-      globalContext.getProperty<JSObject>('turnstile'.toJS).callMethod<JSAny?>('remove'.toJS, id);
+      globalContext
+          .getProperty<JSObject>('turnstile'.toJS)
+          .callMethod<JSAny?>('remove'.toJS, id);
     }
     super.dispose();
   }

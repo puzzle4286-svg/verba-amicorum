@@ -14,7 +14,8 @@ class ApiException implements Exception {
   /// Plain words for the UI.
   String get message => switch (code) {
     'unreachable' => 'Could not reach the server.',
-    'bad_invite_code' => 'That invite code is not valid, or it was already used.',
+    'bad_invite_code' =>
+      'That invite code is not valid, or it was already used.',
     'unauthorized' => 'This device is no longer signed in to its mailbox.',
     'already_opened_today' => 'You already opened a letter today.',
     'rate_limited' => 'Too many tries. Wait a while and try again.',
@@ -71,7 +72,9 @@ class RemoteLetter {
     ct: j['ct'] as String,
     receivedAt: DateTime.fromMillisecondsSinceEpoch(j['receivedAt'] as int),
     revealDay: j['revealDay'] as int,
-    openedAt: j['openedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
+    openedAt: j['openedAt'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
   );
 
   final int id;
@@ -126,8 +129,9 @@ class ApiClient {
   Future<MailboxStatus> status() async =>
       MailboxStatus.fromJson(await _send('GET', '/api/me'));
 
-  Future<MailboxStatus> setPaused(bool paused) async =>
-      MailboxStatus.fromJson(await _send('POST', '/api/me/pause', {'paused': paused}));
+  Future<MailboxStatus> setPaused(bool paused) async => MailboxStatus.fromJson(
+    await _send('POST', '/api/me/pause', {'paused': paused}),
+  );
 
   /// Makes a new public link id; the old link stops working. Returns the new id.
   Future<String> rotateLink() async {
@@ -141,11 +145,16 @@ class ApiClient {
     required String accent,
     required String font,
     required String bg,
-  }) async =>
-      _send('POST', '/api/me/style', {'appearance': appearance, 'accent': accent, 'font': font, 'bg': bg});
+  }) async => _send('POST', '/api/me/style', {
+    'appearance': appearance,
+    'accent': accent,
+    'font': font,
+    'bg': bg,
+  });
 
   /// Tells the server these letters were opened, so your other devices show them as opened too.
-  Future<void> markOpened(List<int> ids) async => _send('POST', '/api/me/opened', {'ids': ids});
+  Future<void> markOpened(List<int> ids) async =>
+      _send('POST', '/api/me/opened', {'ids': ids});
 
   /// Deletes every letter and replaces the code and link. Returns the new id.
   Future<String> reset() async {
@@ -192,6 +201,10 @@ class ApiClient {
       // Not JSON (e.g. a proxy error page): handled below via the status.
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return json;
-    throw ApiException(res.statusCode, json['error'] as String? ?? 'http_${res.statusCode}', json);
+    throw ApiException(
+      res.statusCode,
+      json['error'] as String? ?? 'http_${res.statusCode}',
+      json,
+    );
   }
 }

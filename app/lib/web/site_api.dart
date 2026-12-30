@@ -36,7 +36,11 @@ class SiteLook {
     }
 
     return SiteLook(
-      appearance: pick(AppearanceMode.values, AppearanceMode.dark, m['appearance']),
+      appearance: pick(
+        AppearanceMode.values,
+        AppearanceMode.dark,
+        m['appearance'],
+      ),
       accent: pick(AccentPalette.values, AccentPalette.teal, m['accent']),
       font: pick(LetterFont.values, LetterFont.gentium, m['font']),
       bg: pick(LetterBg.values, LetterBg.oldPaper, m['bg']),
@@ -68,7 +72,9 @@ class MailboxInfo {
     full: j['full'] as bool? ?? false,
     count: j['count'] as int,
     capacity: j['capacity'] as int,
-    resetsAt: j['resetsAt'] == null ? null : DateTime.parse(j['resetsAt'] as String).toLocal(),
+    resetsAt: j['resetsAt'] == null
+        ? null
+        : DateTime.parse(j['resetsAt'] as String).toLocal(),
     look: SiteLook.fromJson(j['style']),
     turnstileSiteKey: j['turnstileSiteKey'] as String?,
   );
@@ -97,12 +103,14 @@ class MailboxInfo {
 
 /// The sending website's side of the API (see docs/PROTOCOL.md).
 class SiteApi {
-  SiteApi(this.baseUrl, {http.Client? client}) : _http = client ?? http.Client();
+  SiteApi(this.baseUrl, {http.Client? client})
+    : _http = client ?? http.Client();
 
   final String baseUrl;
   final http.Client _http;
 
-  Future<MailboxInfo> info(String id) async => MailboxInfo.fromJson(await _send('GET', '/api/m/$id'));
+  Future<MailboxInfo> info(String id) async =>
+      MailboxInfo.fromJson(await _send('GET', '/api/m/$id'));
 
   Future<void> send(String id, Map<String, Object> letter, String captcha) =>
       _send('POST', '/api/m/$id/letters', {...letter, 'captcha': captcha});
@@ -110,28 +118,52 @@ class SiteApi {
   /// The server owner's overview (needs the admin token; see docs/SERVER.md).
   Future<List<AdminMailbox>> adminMailboxes(String token) async {
     final body = await _send('GET', '/api/admin/mailboxes', null, token);
-    return [for (final m in body['mailboxes'] as List<dynamic>) AdminMailbox.fromJson(m as Map<String, dynamic>)];
+    return [
+      for (final m in body['mailboxes'] as List<dynamic>)
+        AdminMailbox.fromJson(m as Map<String, dynamic>),
+    ];
   }
 
   Future<List<AdminInvite>> adminInvites(String token) async {
     final body = await _send('GET', '/api/admin/invites', null, token);
-    return [for (final i in body['invites'] as List<dynamic>) AdminInvite.fromJson(i as Map<String, dynamic>)];
+    return [
+      for (final i in body['invites'] as List<dynamic>)
+        AdminInvite.fromJson(i as Map<String, dynamic>),
+    ];
   }
 
   /// Makes [count] new one-use codes that last [days] days. Returns them.
-  Future<List<String>> adminCreateInvites(String token, {required int count, required int days}) async {
-    final body = await _send('POST', '/api/admin/invites', {'count': count, 'days': days}, token);
+  Future<List<String>> adminCreateInvites(
+    String token, {
+    required int count,
+    required int days,
+  }) async {
+    final body = await _send('POST', '/api/admin/invites', {
+      'count': count,
+      'days': days,
+    }, token);
     return (body['codes'] as List<dynamic>).cast<String>();
   }
 
-  Future<void> adminSetGivenOut(String token, int id, bool givenOut) =>
-      _send('POST', '/api/admin/invites/$id/given', {'givenOut': givenOut}, token);
+  Future<void> adminSetGivenOut(String token, int id, bool givenOut) => _send(
+    'POST',
+    '/api/admin/invites/$id/given',
+    {'givenOut': givenOut},
+    token,
+  );
 
-  Future<void> adminDeleteInvite(String token, int id) => _send('DELETE', '/api/admin/invites/$id', null, token);
+  Future<void> adminDeleteInvite(String token, int id) =>
+      _send('DELETE', '/api/admin/invites/$id', null, token);
 
-  Future<void> adminDelete(String token, String id) => _send('DELETE', '/api/admin/mailboxes/$id', null, token);
+  Future<void> adminDelete(String token, String id) =>
+      _send('DELETE', '/api/admin/mailboxes/$id', null, token);
 
-  Future<Map<String, dynamic>> _send(String method, String path, [Map<String, Object>? body, String? adminToken]) async {
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String path, [
+    Map<String, Object>? body,
+    String? adminToken,
+  ]) async {
     final req = http.Request(method, Uri.parse('$baseUrl$path'));
     if (adminToken != null) req.headers['authorization'] = 'Bearer $adminToken';
     if (body != null || method != 'GET') {
@@ -140,7 +172,9 @@ class SiteApi {
     }
     http.Response res;
     try {
-      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 20)));
+      res = await http.Response.fromStream(
+        await _http.send(req).timeout(const Duration(seconds: 20)),
+      );
     } on Exception {
       throw SiteException(0, 'unreachable');
     }
@@ -152,7 +186,11 @@ class SiteApi {
       // Not JSON: handled through the status below.
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return json;
-    throw SiteException(res.statusCode, json['error'] as String? ?? 'http_${res.statusCode}', json);
+    throw SiteException(
+      res.statusCode,
+      json['error'] as String? ?? 'http_${res.statusCode}',
+      json,
+    );
   }
 }
 
@@ -169,10 +207,13 @@ class AdminMailbox {
   factory AdminMailbox.fromJson(Map<String, dynamic> j) => AdminMailbox(
     id: j['id'] as String,
     createdAt: DateTime.fromMillisecondsSinceEpoch(j['createdAt'] as int),
-    lastSeenAt: j['lastSeenAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['lastSeenAt'] as int),
+    lastSeenAt: j['lastSeenAt'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(j['lastSeenAt'] as int),
     paused: j['paused'] as bool,
     letters: [
-      for (final l in j['letters'] as List<dynamic>) AdminLetter.fromJson(l as Map<String, dynamic>),
+      for (final l in j['letters'] as List<dynamic>)
+        AdminLetter.fromJson(l as Map<String, dynamic>),
     ],
   );
 
@@ -186,11 +227,17 @@ class AdminMailbox {
 }
 
 class AdminLetter {
-  const AdminLetter({required this.receivedAt, required this.openedAt, required this.encrypted});
+  const AdminLetter({
+    required this.receivedAt,
+    required this.openedAt,
+    required this.encrypted,
+  });
 
   factory AdminLetter.fromJson(Map<String, dynamic> j) => AdminLetter(
     receivedAt: DateTime.fromMillisecondsSinceEpoch(j['receivedAt'] as int),
-    openedAt: j['openedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
+    openedAt: j['openedAt'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
     encrypted: j['encrypted'] as String,
   );
 
@@ -213,10 +260,14 @@ class AdminInvite {
   factory AdminInvite.fromJson(Map<String, dynamic> j) => AdminInvite(
     id: j['id'] as int,
     code: j['code'] as String?,
-    createdAt: j['createdAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['createdAt'] as int),
+    createdAt: j['createdAt'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(j['createdAt'] as int),
     expiresAt: DateTime.fromMillisecondsSinceEpoch(j['expiresAt'] as int),
     givenOut: j['givenOut'] as bool,
-    usedAt: j['usedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['usedAt'] as int),
+    usedAt: j['usedAt'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(j['usedAt'] as int),
   );
 
   final int id;

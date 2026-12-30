@@ -64,7 +64,8 @@ class _AdminPageState extends State<AdminPage> {
           _error = switch (e.status) {
             401 => 'That token is not right.',
             429 => 'Too many tries. Wait an hour.',
-            404 => 'The overview is not switched on (no ADMIN_TOKEN on the server).',
+            404 =>
+              'The overview is not switched on (no ADMIN_TOKEN on the server).',
             _ => 'Could not load. Try again.',
           };
         });
@@ -82,7 +83,11 @@ class _AdminPageState extends State<AdminPage> {
       return;
     }
     try {
-      await widget.api.adminCreateInvites(_token.text.trim(), count: count, days: days);
+      await widget.api.adminCreateInvites(
+        _token.text.trim(),
+        count: count,
+        days: days,
+      );
       await _load();
     } on SiteException {
       if (mounted) setState(() => _error = 'Could not make codes. Try again.');
@@ -117,9 +122,14 @@ class _AdminPageState extends State<AdminPage> {
           'Its owner\'s app stops working until they make a new mailbox.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Delete'),
           ),
@@ -168,11 +178,16 @@ class _AdminPageState extends State<AdminPage> {
                               obscureText: true,
                               autofillHints: const [AutofillHints.password],
                               onSubmitted: (_) => _submit(),
-                              decoration: const InputDecoration(labelText: 'Admin token'),
+                              decoration: const InputDecoration(
+                                labelText: 'Admin token',
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
-                          FilledButton(onPressed: _submit, child: Text(boxes == null ? 'Show' : 'Refresh')),
+                          FilledButton(
+                            onPressed: _submit,
+                            child: Text(boxes == null ? 'Show' : 'Refresh'),
+                          ),
                         ],
                       ),
                     ],
@@ -184,7 +199,10 @@ class _AdminPageState extends State<AdminPage> {
                 ],
                 if (boxes != null) ...[
                   const SizedBox(height: 24),
-                  Text('Invite codes', style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                    'Invite codes',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Each code lets one person create one mailbox. Mark a code as given out once you hand it over.',
@@ -209,15 +227,24 @@ class _AdminPageState extends State<AdminPage> {
                           key: const Key('invite-days'),
                           controller: _days,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Valid days'),
+                          decoration: const InputDecoration(
+                            labelText: 'Valid days',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
-                      FilledButton(onPressed: _createInvites, child: const Text('Create')),
+                      FilledButton(
+                        onPressed: _createInvites,
+                        child: const Text('Create'),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  if (_invites.isEmpty) Text('No codes yet.', style: TextStyle(color: scheme.onSurfaceVariant)),
+                  if (_invites.isEmpty)
+                    Text(
+                      'No codes yet.',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
                   for (final i in _sortedInvites)
                     _InviteRow(
                       invite: i,
@@ -226,7 +253,10 @@ class _AdminPageState extends State<AdminPage> {
                       onDelete: () => _deleteInvite(i),
                     ),
                   const SizedBox(height: 24),
-                  Text('Mailboxes', style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                    'Mailboxes',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     '${boxes.length} ${boxes.length == 1 ? 'mailbox' : 'mailboxes'}, '
@@ -234,7 +264,13 @@ class _AdminPageState extends State<AdminPage> {
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                   const SizedBox(height: 8),
-                  for (final b in boxes) _BoxCard(box: b, now: _now, inactive: _inactive(b), onDelete: () => _delete(b)),
+                  for (final b in boxes)
+                    _BoxCard(
+                      box: b,
+                      now: _now,
+                      inactive: _inactive(b),
+                      onDelete: () => _delete(b),
+                    ),
                 ],
               ],
             ),
@@ -246,14 +282,16 @@ class _AdminPageState extends State<AdminPage> {
 
   /// Codes you can still give out first, then used ones, newest first within each.
   List<AdminInvite> get _sortedInvites {
-    int rank(AdminInvite i) => i.usedAt != null ? 2 : (i.expiresAt.isBefore(_now) ? 1 : 0);
+    int rank(AdminInvite i) =>
+        i.usedAt != null ? 2 : (i.expiresAt.isBefore(_now) ? 1 : 0);
     return [..._invites]..sort((a, b) {
       final r = rank(a).compareTo(rank(b));
       return r != 0 ? r : b.id.compareTo(a.id);
     });
   }
 
-  bool _inactive(AdminMailbox b) => _now.difference(b.lastSeenAt ?? b.createdAt) > inactiveAfter;
+  bool _inactive(AdminMailbox b) =>
+      _now.difference(b.lastSeenAt ?? b.createdAt) > inactiveAfter;
 }
 
 String _ago(DateTime then, DateTime now) {
@@ -265,7 +303,12 @@ String _ago(DateTime then, DateTime now) {
 }
 
 class _BoxCard extends StatelessWidget {
-  const _BoxCard({required this.box, required this.now, required this.inactive, required this.onDelete});
+  const _BoxCard({
+    required this.box,
+    required this.now,
+    required this.inactive,
+    required this.onDelete,
+  });
 
   final AdminMailbox box;
   final DateTime now;
@@ -275,7 +318,9 @@ class _BoxCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final seen = box.lastSeenAt == null ? 'never opened' : 'last seen ${_ago(box.lastSeenAt!, now)}';
+    final seen = box.lastSeenAt == null
+        ? 'never opened'
+        : 'last seen ${_ago(box.lastSeenAt!, now)}';
     final unopened = box.letters.where((l) => l.openedAt == null).length;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
@@ -285,7 +330,9 @@ class _BoxCard extends StatelessWidget {
         subtitle: Text(
           '${inactive ? 'Inactive · ' : ''}${box.paused ? 'paused · ' : ''}created ${_ago(box.createdAt, now)} · '
           '${box.letters.length} ${box.letters.length == 1 ? 'letter' : 'letters'} ($unopened not shown yet)',
-          style: TextStyle(color: inactive ? scheme.error : scheme.onSurfaceVariant),
+          style: TextStyle(
+            color: inactive ? scheme.error : scheme.onSurfaceVariant,
+          ),
         ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -320,7 +367,12 @@ String _date(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 class _InviteRow extends StatelessWidget {
-  const _InviteRow({required this.invite, required this.now, required this.onGiven, required this.onDelete});
+  const _InviteRow({
+    required this.invite,
+    required this.now,
+    required this.onGiven,
+    required this.onDelete,
+  });
 
   final AdminInvite invite;
   final DateTime now;
@@ -349,13 +401,28 @@ class _InviteRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (code != null)
-                    SelectableText(code, style: const TextStyle(fontSize: 18, letterSpacing: 1.5, fontWeight: FontWeight.w600))
+                    SelectableText(
+                      code,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        letterSpacing: 1.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    )
                   else
                     Text(
                       used ? 'Used' : 'Made before codes were kept',
-                      style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                  Text(status, style: TextStyle(color: used ? scheme.primary : scheme.onSurfaceVariant)),
+                  Text(
+                    status,
+                    style: TextStyle(
+                      color: used ? scheme.primary : scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -366,12 +433,18 @@ class _InviteRow extends StatelessWidget {
                 onPressed: () => Clipboard.setData(ClipboardData(text: code)),
               ),
             if (!used) ...[
-              Text('Given out', style: TextStyle(color: scheme.onSurfaceVariant)),
+              Text(
+                'Given out',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
               Switch(value: invite.givenOut, onChanged: onGiven),
             ] else
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(invite.givenOut ? 'Given out' : '', style: TextStyle(color: scheme.onSurfaceVariant)),
+                child: Text(
+                  invite.givenOut ? 'Given out' : '',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
               ),
             IconButton(
               tooltip: 'Delete code',

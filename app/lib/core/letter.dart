@@ -25,12 +25,17 @@ class Letter {
 
   factory Letter.fromJson(Map<String, dynamic> j) => Letter(
     id: j['id'] as int,
-    openedAt: j['openedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
+    openedAt: j['openedAt'] == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(j['openedAt'] as int),
     receivedAt: DateTime.fromMillisecondsSinceEpoch(j['receivedAt'] as int),
     revealDay: j['revealDay'] as int? ?? 0,
     content: j['message'] == null
         ? null
-        : LetterContent(message: j['message'] as String, name: j['name'] as String? ?? ''),
+        : LetterContent(
+            message: j['message'] as String,
+            name: j['name'] as String? ?? '',
+          ),
   );
 
   /// The server's id, or a negative number for a letter imported from a file.
@@ -48,8 +53,13 @@ class Letter {
 
   bool get opened => openedAt != null;
 
-  Letter markOpened(DateTime at) =>
-      Letter(id: id, receivedAt: receivedAt, openedAt: at, revealDay: revealDay, content: content);
+  Letter markOpened(DateTime at) => Letter(
+    id: id,
+    receivedAt: receivedAt,
+    openedAt: at,
+    revealDay: revealDay,
+    content: content,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,

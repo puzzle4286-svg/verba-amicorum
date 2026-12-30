@@ -73,8 +73,8 @@ const overLimitColor = Color(0xFFFF1744);
 /// White or black, whichever reads on [c].
 Color onColor(Color c) =>
     ThemeData.estimateBrightnessForColor(c) == Brightness.dark
-        ? Colors.white
-        : Colors.black;
+    ? Colors.white
+    : Colors.black;
 
 // ---- Theme ------------------------------------------------------------
 

@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 
 /// base64url without padding, as used on the wire.
-String b64Encode(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
+String b64Encode(List<int> bytes) =>
+    base64Url.encode(bytes).replaceAll('=', '');
 
 List<int> b64Decode(String s) => base64Url.decode(base64Url.normalize(s));
 
@@ -68,16 +69,26 @@ class LetterCrypto {
     final epk = (await eph.extractPublicKey()).bytes;
     final shared = await _x25519.sharedSecretKey(
       keyPair: eph,
-      remotePublicKey: SimplePublicKey(recipientPublicKey, type: KeyPairType.x25519),
+      remotePublicKey: SimplePublicKey(
+        recipientPublicKey,
+        type: KeyPairType.x25519,
+      ),
     );
     final key = await _hkdf.deriveKey(
       secretKey: shared,
       nonce: [...epk, ...recipientPublicKey], // HKDF salt
       info: utf8.encode(_info),
     );
-    final plain = utf8.encode(jsonEncode({'m': _clean(message, maxMessage), 'n': _clean(name, maxName)}));
-    if (plain.length > plaintextBytes) throw const FormatException('letter too long');
-    final padded = List<int>.filled(plaintextBytes, 0x20)..setRange(0, plain.length, plain); // spaces; JSON ignores them
+    final plain = utf8.encode(
+      jsonEncode({
+        'm': _clean(message, maxMessage),
+        'n': _clean(name, maxName),
+      }),
+    );
+    if (plain.length > plaintextBytes)
+      throw const FormatException('letter too long');
+    final padded = List<int>.filled(plaintextBytes, 0x20)
+      ..setRange(0, plain.length, plain); // spaces; JSON ignores them
     final box = await _gcm.encrypt(padded, secretKey: key);
     return {
       'v': 1,

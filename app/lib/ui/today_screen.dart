@@ -7,7 +7,11 @@ import 'common.dart';
 
 /// Home: today's letter, the weekly meter, and the link to share.
 class TodayScreen extends StatelessWidget {
-  const TodayScreen({super.key, required this.controller, required this.onOpenSettings});
+  const TodayScreen({
+    super.key,
+    required this.controller,
+    required this.onOpenSettings,
+  });
 
   final AppController controller;
   final VoidCallback onOpenSettings;
@@ -34,10 +38,11 @@ class TodayScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Verba Amicorum${isDevProfile ? '  ·  DEV' : ''}',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
                       ),
                       IconButton(
@@ -56,14 +61,20 @@ class TodayScreen extends StatelessWidget {
                   if (status != null && status.paused) ...[
                     Row(
                       children: [
-                        Icon(Icons.pause_circle_outline, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        Icon(
+                          Icons.pause_circle_outline,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             'Mailbox paused. Nobody can send you letters.',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
                           ),
                         ),
                       ],
@@ -81,7 +92,10 @@ class TodayScreen extends StatelessWidget {
                           _Hero(controller: c),
                           if (status != null) ...[
                             const SizedBox(height: 20),
-                            _WeekMeter(capacity: status.capacity, count: status.weekCount),
+                            _WeekMeter(
+                              capacity: status.capacity,
+                              count: status.weekCount,
+                            ),
                           ],
                         ],
                       ),
@@ -90,10 +104,14 @@ class TodayScreen extends StatelessWidget {
                   const SizedBox(height: 20),
                   const Divider(height: 1),
                   const SizedBox(height: 16),
-                  _PastLetters(bg: c.settings.letterBg, font: c.settings.letterFont, letters: [
-                    for (final l in c.letters)
-                      if (l.opened && l != c.today) l,
-                  ]),
+                  _PastLetters(
+                    bg: c.settings.letterBg,
+                    font: c.settings.letterFont,
+                    letters: [
+                      for (final l in c.letters)
+                        if (l.opened && l != c.today) l,
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -123,7 +141,9 @@ class _RemovedNotice extends StatelessWidget {
           children: [
             Text(
               'This mailbox was removed from the server',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: scheme.onErrorContainer),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: scheme.onErrorContainer),
             ),
             const SizedBox(height: 8),
             Text(
@@ -133,7 +153,10 @@ class _RemovedNotice extends StatelessWidget {
               style: TextStyle(color: scheme.onErrorContainer),
             ),
             const SizedBox(height: 12),
-            FilledButton(onPressed: controller.startOver, child: const Text('Set up a new mailbox')),
+            FilledButton(
+              onPressed: controller.startOver,
+              child: const Text('Set up a new mailbox'),
+            ),
           ],
         ),
       ),
@@ -150,14 +173,21 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
     final status = controller.status;
     final letter = controller.today;
 
     if (status == null && controller.letters.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 32),
-        child: Center(child: Text(controller.busy ? 'Loading…' : 'Could not load your mailbox.', style: muted)),
+        child: Center(
+          child: Text(
+            controller.busy ? 'Loading…' : 'Could not load your mailbox.',
+            style: muted,
+          ),
+        ),
       );
     }
 
@@ -177,14 +207,34 @@ class _Hero extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text("Today's letter", style: TextStyle(fontFamily: family, fontSize: 15, color: bg.inkSoft)),
+                  Text(
+                    "Today's letter",
+                    style: TextStyle(
+                      fontFamily: family,
+                      fontSize: 15,
+                      color: bg.inkSoft,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   SelectableText(
-                    letter.content?.message ?? "This letter couldn't be decrypted.",
-                    style: TextStyle(fontFamily: family, fontSize: 28, height: 1.25, color: bg.ink),
+                    letter.content?.message ??
+                        "This letter couldn't be decrypted.",
+                    style: TextStyle(
+                      fontFamily: family,
+                      fontSize: 28,
+                      height: 1.25,
+                      color: bg.ink,
+                    ),
                   ),
                   const SizedBox(height: 12),
-                  Text('from $name', style: TextStyle(fontFamily: family, fontSize: 19, color: bg.inkSoft)),
+                  Text(
+                    'from $name',
+                    style: TextStyle(
+                      fontFamily: family,
+                      fontSize: 19,
+                      color: bg.inkSoft,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -194,7 +244,9 @@ class _Hero extends StatelessWidget {
             more > 0
                 ? '$more more on the way, one each day.'
                 : 'No more on the way. Check back tomorrow.',
-            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       );
@@ -212,11 +264,17 @@ class _Hero extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Your next letter shows up tomorrow',
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                  Text(
+                    'Your next letter shows up tomorrow',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
-                    waiting == 1 ? 'One is on the way.' : '$waiting are on the way, one each day.',
+                    waiting == 1
+                        ? 'One is on the way.'
+                        : '$waiting are on the way, one each day.',
                     style: muted,
                   ),
                 ],
@@ -227,9 +285,15 @@ class _Hero extends StatelessWidget {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Center(child: Text('No letters yet. Share your code from Settings.', style: muted)),
+    return Align(
+      alignment: Alignment.topLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          'No letters yet. Share your code from Settings.',
+          style: muted,
+        ),
+      ),
     );
   }
 }
@@ -249,7 +313,10 @@ class _WeekMeter extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('This week', style: theme.textTheme.labelLarge?.copyWith(color: color)),
+        Text(
+          'This week',
+          style: theme.textTheme.labelLarge?.copyWith(color: color),
+        ),
         const SizedBox(height: 4),
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
@@ -265,7 +332,9 @@ class _WeekMeter extends StatelessWidget {
           full
               ? '$count of $capacity letters · mailbox full until Monday'
               : '$count of $capacity letters · $left ${left == 1 ? 'spot' : 'spots'} left',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -274,7 +343,11 @@ class _WeekMeter extends StatelessWidget {
 
 /// Every earlier letter, newest first, all drawn the same way.
 class _PastLetters extends StatelessWidget {
-  const _PastLetters({required this.letters, required this.bg, required this.font});
+  const _PastLetters({
+    required this.letters,
+    required this.bg,
+    required this.font,
+  });
 
   final List<Letter> letters;
   final LetterBg bg;
@@ -284,16 +357,25 @@ class _PastLetters extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final sorted = [...letters]..sort((a, b) => b.openedAt!.compareTo(a.openedAt!));
+    final sorted = [...letters]
+      ..sort((a, b) => b.openedAt!.compareTo(a.openedAt!));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Past letters', style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary)),
+        Text(
+          'Past letters',
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.primary,
+          ),
+        ),
         const SizedBox(height: 8),
         if (sorted.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text('Nothing here yet.', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
+            child: Text(
+              'Nothing here yet.',
+              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+            ),
           ),
         for (final l in sorted)
           Padding(
@@ -313,14 +395,23 @@ class _PastLetters extends StatelessWidget {
                         l.content?.message ?? "Couldn't be decrypted",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: font.family, fontSize: 20, height: 1.2, color: bg.ink),
+                        style: TextStyle(
+                          fontFamily: font.family,
+                          fontSize: 20,
+                          height: 1.2,
+                          color: bg.ink,
+                        ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         '${authorOf(l)} · ${dayLabel(l.openedAt!)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: font.family, fontSize: 14, color: bg.inkSoft),
+                        style: TextStyle(
+                          fontFamily: font.family,
+                          fontSize: 14,
+                          color: bg.inkSoft,
+                        ),
                       ),
                     ],
                   ),
@@ -386,15 +477,23 @@ class UpdateBanner extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Version ${c.update!.version} is available. Your letters and settings are kept.',
+                c.update!.apkUrl != null
+                    ? 'Version ${c.update!.version} is available.'
+                    : 'Version ${c.update!.version} is available. Your letters and settings are kept.',
                 style: theme.textTheme.bodyMedium,
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(
-              onPressed: c.updating ? null : c.installUpdate,
-              child: Text(c.updating ? 'Updating…' : 'Update now'),
-            ),
+            if (c.update!.apkUrl != null)
+              FilledButton(
+                onPressed: c.downloadUpdate,
+                child: const Text('Download'),
+              )
+            else
+              FilledButton(
+                onPressed: c.updating ? null : c.installUpdate,
+                child: Text(c.updating ? 'Updating…' : 'Update now'),
+              ),
           ],
         ),
       ),

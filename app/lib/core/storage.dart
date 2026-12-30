@@ -54,18 +54,25 @@ class Account {
 
   /// One string that restores this mailbox on another device. Keep it secret.
   String backupCode() =>
-      _backupPrefix + b64Encode(utf8.encode(jsonEncode({
-        's': serverUrl,
-        'i': id,
-        't': token,
-        'k': b64Encode(keys.privateKey),
-      })));
+      _backupPrefix +
+      b64Encode(
+        utf8.encode(
+          jsonEncode({
+            's': serverUrl,
+            'i': id,
+            't': token,
+            'k': b64Encode(keys.privateKey),
+          }),
+        ),
+      );
 
   static Future<Account> fromBackupCode(String code) async {
     final c = code.trim();
-    if (!c.startsWith(_backupPrefix)) throw const FormatException('Not a backup key.');
-    final j = jsonDecode(utf8.decode(b64Decode(c.substring(_backupPrefix.length))))
-        as Map<String, dynamic>;
+    if (!c.startsWith(_backupPrefix))
+      throw const FormatException('Not a backup key.');
+    final j =
+        jsonDecode(utf8.decode(b64Decode(c.substring(_backupPrefix.length))))
+            as Map<String, dynamic>;
     final keys = await LetterCrypto.fromPrivateKey(b64Decode(j['k'] as String));
     return Account(
       serverUrl: j['s'] as String,
@@ -77,8 +84,10 @@ class Account {
 }
 
 /// 'abcdefghjkmn' -> 'ABCD-EFGH-JKMN'.
-String formatCode(String id) =>
-    id.toUpperCase().replaceAllMapped(RegExp(r'(.{4})(?=.)'), (m) => '${m[1]}-');
+String formatCode(String id) => id.toUpperCase().replaceAllMapped(
+  RegExp(r'(.{4})(?=.)'),
+  (m) => '${m[1]}-',
+);
 
 class AppSettings {
   const AppSettings({
@@ -98,7 +107,11 @@ class AppSettings {
     }
 
     return AppSettings(
-      appearance: pick(AppearanceMode.values, j?['appearance'], AppearanceMode.dark),
+      appearance: pick(
+        AppearanceMode.values,
+        j?['appearance'],
+        AppearanceMode.dark,
+      ),
       accent: pick(AccentPalette.values, j?['accent'], AccentPalette.teal),
       style: pick(AppStyle.values, j?['style'], AppStyle.flat),
       letterFont: pick(LetterFont.values, j?['letterFont'], LetterFont.gentium),
@@ -118,18 +131,18 @@ class AppSettings {
     AppStyle? style,
     LetterFont? letterFont,
     LetterBg? letterBg,
-  }) =>
-      AppSettings(
-        appearance: appearance ?? this.appearance,
-        accent: accent ?? this.accent,
-        style: style ?? this.style,
-        letterFont: letterFont ?? this.letterFont,
-        letterBg: letterBg ?? this.letterBg,
-      );
+  }) => AppSettings(
+    appearance: appearance ?? this.appearance,
+    accent: accent ?? this.accent,
+    style: style ?? this.style,
+    letterFont: letterFont ?? this.letterFont,
+    letterBg: letterBg ?? this.letterBg,
+  );
 
   /// What the sending website shows: appearance, accent, letter font and background.
   /// Compared with what the server was last told, to know when to send it again.
-  String get siteLook => '${appearance.name}|${accent.name}|${letterFont.name}|${letterBg.name}';
+  String get siteLook =>
+      '${appearance.name}|${accent.name}|${letterFont.name}|${letterBg.name}';
 
   Map<String, dynamic> toJson() => {
     'appearance': appearance.name,
@@ -221,14 +234,17 @@ class FileStorage implements Storage {
   Future<void> save(StoredData data) async {
     final f = await _file();
     final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(jsonEncode({
-      'account': data.account?.toJson(),
-      'settings': data.settings.toJson(),
-      'sentLook': data.sentLook,
-      'letters': [for (final l in data.letters) l.toJson()],
-    }));
+    await tmp.writeAsString(
+      jsonEncode({
+        'account': data.account?.toJson(),
+        'settings': data.settings.toJson(),
+        'sentLook': data.sentLook,
+        'letters': [for (final l in data.letters) l.toJson()],
+      }),
+    );
     // The app's own folder on Android is already private to the app.
-    if (!Platform.isWindows && !Platform.isAndroid) await Process.run('chmod', ['600', tmp.path]);
+    if (!Platform.isWindows && !Platform.isAndroid)
+      await Process.run('chmod', ['600', tmp.path]);
     await tmp.rename(f.path);
   }
 }
