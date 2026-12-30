@@ -295,13 +295,13 @@ class AppController extends ChangeNotifier {
         next.add(Letter(
           id: r.id,
           receivedAt: r.receivedAt,
-          openedAt: r.openedAt,
+          openedAt: r.openedAt == null ? null : _shownOn(r.revealDay),
           revealDay: r.revealDay,
           content: await _decrypt(r),
         ));
         changed = true;
       } else if (!l.opened && r.openedAt != null) {
-        next[next.indexOf(l)] = l.markOpened(r.openedAt!); // opened on another device
+        next[next.indexOf(l)] = l.markOpened(_shownOn(r.revealDay)); // opened on another device
         changed = true;
       }
     }
@@ -331,16 +331,37 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Shows today's letter: if none has been shown today and one is due, it is the letter of the day.
-  /// Happens by itself whenever the app loads, so nothing to press. It never shows more than one a day.
+  /// The date a letter counts as shown: its own day, so a letter that came while the app was closed still
+  /// appears on the day it was meant for. Today's is stamped with the current time.
+  DateTime _shownOn(int revealDay) {
+    final now = _clock();
+    return revealDay <= 0 || revealDay >= dayIndexOf(now) ? now : dateOfDay(revealDay);
+  }
+
+  /// Shows what is due: the letter of today, and the letters of any earlier days the app was closed for,
+  /// each under its own day in "Past letters". One letter per day, in order; later days wait.
+  /// Happens by itself whenever the app loads, so nothing to press.
   Future<void> _openDue() async {
-    if (account == null || today != null) return;
-    final next = nextDue;
-    if (next == null) return;
-    letters = _sorted([for (final l in letters) l.id == next.id ? l.markOpened(_clock()) : l]);
+    if (account == null) return;
+    final today = dayIndexOf(_clock());
+    final used = {for (final l in letters) if (l.openedAt != null) dayIndexOf(l.openedAt!)};
+    final shown = <int>[];
+    var next = [...letters];
+    for (final l in waiting) {
+      var day = l.revealDay;
+      while (used.contains(day)) {
+        day++;
+      }
+      if (day > today) continue;
+      used.add(day);
+      shown.add(l.id);
+      next = [for (final x in next) x.id == l.id ? x.markOpened(day == today ? _clock() : dateOfDay(day)) : x];
+    }
+    if (shown.isEmpty) return;
+    letters = _sorted(next);
     await _persist();
     try {
-      await _api.markOpened([next.id]);
+      await _api.markOpened(shown);
     } on Object {
       // The next refresh tells the server.
     }

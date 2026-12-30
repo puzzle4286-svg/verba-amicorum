@@ -6,6 +6,12 @@ int dayIndexOf(DateTime t) {
   return (local / Duration.millisecondsPerDay).floor();
 }
 
+/// Midday, local time, on the day numbered [day] (see [dayIndexOf]).
+DateTime dateOfDay(int day) {
+  final d = DateTime.utc(1970).add(Duration(days: day));
+  return DateTime(d.year, d.month, d.day, 12);
+}
+
 /// A letter saved on this device. Every device downloads all the letters the server holds for the
 /// week, then opens one a day from them. Opened letters stay here for good.
 class Letter {

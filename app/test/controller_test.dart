@@ -92,6 +92,32 @@ void main() {
     expect(again.letters.where((l) => l.opened), hasLength(2));
   });
 
+  test('days the app was closed still show their letters, each under its own day', () async {
+    var now = DateTime(2026, 12, 30, 12);
+    final server = FakeServer(clock: () => now, letters: 4); // days 0, 1, 2, 3 from today
+    final storage = MemoryStorage(StoredData(account: await vectorAccount()));
+    final c = AppController(storage, httpClient: server.client, clock: () => now);
+    await c.init();
+    expect(c.letters.where((l) => l.opened), hasLength(1));
+
+    // Closed for two days: day 1 and day 2 are due, and day 3 is not.
+    now = now.add(const Duration(days: 2));
+    await c.refresh();
+    final shown = c.letters.where((l) => l.opened).toList()..sort((a, b) => a.openedAt!.compareTo(b.openedAt!));
+    expect(shown, hasLength(3));
+    expect([for (final l in shown) l.openedAt!.day], [30, 31, 1], reason: 'each on its own day');
+    expect(c.today, same(shown.last), reason: "the letter of today is today's");
+    expect(c.waiting, hasLength(1));
+
+    // Another device opened a week later sees the same days, not the day it was opened.
+    now = now.add(const Duration(days: 5));
+    final two = AppController(MemoryStorage(StoredData(account: await vectorAccount())),
+        httpClient: server.client, clock: () => now);
+    await two.init();
+    final days = [for (final l in two.letters.where((l) => l.opened)) l.openedAt!.day]..sort();
+    expect(days, [1, 2, 30, 31], reason: 'all four, each on the day it was meant for');
+  });
+
   test('a letter for a later day waits for that day', () async {
     var now = DateTime(2026, 12, 30, 12);
     final server = FakeServer(clock: () => now, letters: 0)..addLetters(1, fromDay: 2);
