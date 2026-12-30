@@ -87,7 +87,7 @@ Comment=Words from friends
 Exec=$DEST/verba-amicorum
 Path=$DEST
 StartupWMClass=dev.verba.amicorum
-Icon=mail-unread
+Icon=$DEST/share/verba-amicorum.png
 Terminal=false
 Categories=Network;
 DESK

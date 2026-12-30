@@ -9,11 +9,11 @@ SERVER="${2:-https://verba-amicorum.quietletterbox.workers.dev}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 if [ "$MODE" = dev ]; then
-  NAME="Verba Amicorum Dev"; SLUG=verba-amicorum-dev; ICON=applications-development
+  NAME="Verba Amicorum Dev"; SLUG=verba-amicorum-dev
   DEFINES=(--dart-define=VERBA_PROFILE=dev)
   APPID=dev.verba.amicorum.dev; EXEC="env VERBA_APP_ID=dev.verba.amicorum.dev"
 else
-  NAME="Verba Amicorum"; SLUG=verba-amicorum; ICON=mail-unread
+  NAME="Verba Amicorum"; SLUG=verba-amicorum
   DEFINES=(--dart-define=VERBA_SERVER="$SERVER")
   APPID=dev.verba.amicorum; EXEC=""
 fi
@@ -25,6 +25,13 @@ flutter build linux --release "${DEFINES[@]}"
 rm -rf "$DEST" && mkdir -p "$DEST"
 cp -r build/linux/x64/release/bundle/. "$DEST/"
 if [ "$MODE" != dev ]; then echo installed > "$DEST/.verba-amicorum-install"; cp "$ROOT/packaging/linux/install.sh" "$DEST/"; fi
+
+# The app swaps its own menu icon with the Style setting; it finds the pictures and the menu entry's
+# name in share/.
+mkdir -p "$DEST/share"
+cp "$ROOT"/app/linux/packaging/verba-amicorum*.png "$DEST/share/"
+echo "$SLUG" > "$DEST/share/app_id"
+ICON="$DEST/share/verba-amicorum.png"
 
 mkdir -p "$HOME/.local/share/applications"
 DESKTOP="$HOME/.local/share/applications/$SLUG.desktop"

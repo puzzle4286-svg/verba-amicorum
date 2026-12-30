@@ -39,6 +39,9 @@ jobs:
         run: |
           mkdir -p dist/verba-amicorum
           cp -a app/build/linux/x64/release/bundle/. dist/verba-amicorum/
+          mkdir dist/verba-amicorum/share
+          cp app/linux/packaging/verba-amicorum*.png dist/verba-amicorum/share/
+          echo verba-amicorum > dist/verba-amicorum/share/app_id
           cp packaging/linux/install.sh dist/verba-amicorum/
           cp packaging/linux/install.sh dist/install.sh
           tar -czf dist/verba-amicorum-linux-x64.tar.gz -C dist verba-amicorum

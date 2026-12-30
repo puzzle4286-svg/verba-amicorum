@@ -9,6 +9,7 @@ import 'core/controller.dart';
 import 'core/demo.dart';
 import 'core/profile.dart';
 import 'core/updater.dart';
+import 'platform/app_icon.dart';
 import 'core/widget_sync.dart';
 import 'core/storage.dart';
 import 'theme/app_theme.dart';
@@ -32,6 +33,13 @@ Future<void> main() async {
     );
   }
   await controller.init();
+  // The launcher icon follows the Style setting (Android applies it when the app is closed).
+  if (Platform.isAndroid) {
+    syncAppIconWithStyle(controller, () => controller.settings.style.name);
+  } else if (LinuxAppIconService.find() case final linux?) {
+    appIconService = linux;
+    syncAppIconWithStyle(controller, () => controller.settings.style.name);
+  }
   if (!isDevProfile && Platform.isAndroid) {
     WidgetPusher(controller);
     unawaited(scheduleWidgetRefresh());
