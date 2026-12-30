@@ -576,7 +576,6 @@ class _AccentSwatch extends StatelessWidget {
                   border: selected
                       ? Border.all(color: theme.colorScheme.onSurface, width: 3)
                       : null,
-                  boxShadow: Neon.boxGlow(context, c, strength: 0.7),
                 ),
                 child: selected ? Icon(Icons.check, color: onColor(c)) : null,
               ),

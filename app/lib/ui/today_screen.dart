@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/controller.dart';
+import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
 import '../core/profile.dart';
 import 'common.dart';
@@ -323,13 +324,21 @@ class _WeekMeter extends StatelessWidget {
           style: theme.textTheme.labelLarge?.copyWith(color: color),
         ),
         const SizedBox(height: 4),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(
-            value: capacity == 0 ? 0 : count / capacity,
-            minHeight: 8,
-            color: color,
-            backgroundColor: theme.colorScheme.surfaceContainerHighest,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(4),
+            boxShadow: count == 0
+                ? null
+                : Neon.boxGlow(context, color, strength: 0.6),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: capacity == 0 ? 0 : count / capacity,
+              minHeight: 8,
+              color: color,
+              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -375,6 +384,7 @@ class _PastLetters extends StatelessWidget {
           'Past letters',
           style: theme.textTheme.labelLarge?.copyWith(
             color: theme.colorScheme.primary,
+            shadows: Neon.textGlow(context, theme.colorScheme.primary),
           ),
         ),
         const SizedBox(height: 8),

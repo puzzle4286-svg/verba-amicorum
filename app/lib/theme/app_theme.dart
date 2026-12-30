@@ -128,81 +128,11 @@ ThemeData buildTheme(
       surfaceContainerHighest: const Color(0xFF202020),
     );
   }
-  // Neon: buttons, cards and segmented buttons cast a glow in the accent colour, and headings,
-  // icons and the selected tab glow. (Letter paper and pills glow in their own widgets.)
-  final glow = scheme.primary;
-  ButtonStyle? neonButton() => neon
-      ? ButtonStyle(
-          elevation: const WidgetStatePropertyAll(8),
-          shadowColor: WidgetStatePropertyAll(glow),
-        )
-      : null;
-  final base = ThemeData(brightness: brightness);
-  TextStyle? glowText(TextStyle? t) =>
-      neon ? t?.copyWith(shadows: Neon.textGlowFor(glow)) : t;
   return ThemeData(
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
     visualDensity: VisualDensity.standard,
     extensions: [Neon(enabled: neon)],
-    textTheme: neon
-        ? base.textTheme.copyWith(
-            headlineLarge: glowText(base.textTheme.headlineLarge),
-            headlineMedium: glowText(base.textTheme.headlineMedium),
-            headlineSmall: glowText(base.textTheme.headlineSmall),
-            titleLarge: glowText(base.textTheme.titleLarge),
-            titleMedium: glowText(base.textTheme.titleMedium),
-          )
-        : null,
-    iconTheme: neon
-        ? IconThemeData(shadows: Neon.textGlowFor(glow.withValues(alpha: 0.7)))
-        : null,
-    filledButtonTheme: FilledButtonThemeData(style: neonButton()),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: neonButton()),
-    outlinedButtonTheme: neon
-        ? OutlinedButtonThemeData(
-            style: ButtonStyle(
-              side: WidgetStatePropertyAll(BorderSide(color: glow)),
-              elevation: const WidgetStatePropertyAll(6),
-              shadowColor: WidgetStatePropertyAll(glow),
-            ),
-          )
-        : null,
-    segmentedButtonTheme: neon
-        ? SegmentedButtonThemeData(
-            style: ButtonStyle(
-              elevation: const WidgetStatePropertyAll(6),
-              shadowColor: WidgetStatePropertyAll(glow),
-              side: WidgetStatePropertyAll(
-                BorderSide(color: glow.withValues(alpha: 0.7)),
-              ),
-            ),
-          )
-        : null,
-    cardTheme: neon
-        ? CardThemeData(
-            elevation: 8,
-            shadowColor: glow,
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: glow.withValues(alpha: 0.6)),
-            ),
-          )
-        : null,
-    switchTheme: neon
-        ? SwitchThemeData(trackOutlineColor: WidgetStatePropertyAll(glow))
-        : null,
-    inputDecorationTheme: neon
-        ? InputDecorationTheme(
-            enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: glow.withValues(alpha: 0.6)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: glow, width: 2),
-            ),
-          )
-        : null,
     navigationBarTheme: neon
         ? NavigationBarThemeData(
             iconTheme: WidgetStateProperty.resolveWith(
@@ -293,7 +223,6 @@ class SettingsHeading extends StatelessWidget {
       style: theme.textTheme.titleMedium?.copyWith(
         color: theme.colorScheme.primary,
         fontWeight: FontWeight.w600,
-        shadows: Neon.textGlow(context, theme.colorScheme.primary),
       ),
     );
   }

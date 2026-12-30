@@ -4,8 +4,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
-import 'app_theme.dart';
-
 /// Fonts for letter text. Bundled in assets/fonts so they look the same everywhere.
 enum LetterFont {
   gentium('Gentium', 'Gentium'),
@@ -160,11 +158,7 @@ class StyledSurface extends StatelessWidget {
     this.custom,
     this.radius = 14,
     this.padding = EdgeInsets.zero,
-    this.glow = true,
   });
-
-  /// With the Neon style, glow around the surface in the accent colour.
-  final bool glow;
 
   final LetterBg bg;
 
@@ -183,17 +177,7 @@ class StyledSurface extends StatelessWidget {
         child: Padding(padding: padding, child: child),
       ),
     );
-    if (!glow || !Neon.of(context)) return paper;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: Neon.boxGlowFor(
-          Theme.of(context).colorScheme.primary,
-          strength: 0.5,
-        ),
-      ),
-      child: paper,
-    );
+    return paper;
   }
 }
 
@@ -413,9 +397,6 @@ class StylePill extends StatelessWidget {
               color: selected ? scheme.primary : Colors.transparent,
               width: 2,
             ),
-            boxShadow: selected
-                ? Neon.boxGlow(context, scheme.primary, strength: 0.6)
-                : null,
           ),
           child: SizedBox(
             width: width,
@@ -468,7 +449,6 @@ class StylePill extends StatelessWidget {
         bg: bg,
         custom: custom,
         radius: 999,
-        glow: false,
         padding: pad,
         child: child,
       );
