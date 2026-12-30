@@ -333,21 +333,34 @@ class _WeekMeter extends StatelessWidget {
           style: theme.textTheme.labelLarge?.copyWith(color: color),
         ),
         const SizedBox(height: 4),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            boxShadow: count == 0
-                ? null
-                : Neon.boxGlow(context, color, strength: 0.6),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: capacity == 0 ? 0 : count / capacity,
-              minHeight: 8,
-              color: color,
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
-            ),
+        // The filled part glows (with Neon); the track around it does not.
+        SizedBox(
+          height: 8,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              if (count > 0 && capacity > 0)
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: (count / capacity).clamp(0.0, 1.0),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(4),
+                        boxShadow: Neon.boxGlow(context, color, strength: 0.6),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
         const SizedBox(height: 4),

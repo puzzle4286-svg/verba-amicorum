@@ -74,6 +74,8 @@ Future<List<int>> renderWidgetPng({
   required int height,
   required double density,
   bool paperOnly = false,
+  String? footer,
+  bool watermark = false,
 }) async {
   final size = Size(width.toDouble(), height.toDouble());
   final recorder = ui.PictureRecorder();
@@ -106,7 +108,9 @@ Future<List<int>> renderWidgetPng({
       : look.ink;
   final soft = softInk(ink);
   final pad = math.min(16 * density, size.height * 0.12);
-  final inner = Size(size.width - 2 * pad, size.height - 2 * pad);
+  // Room for the small "made by" line along the bottom.
+  final markH = watermark ? 18 * density : 0.0;
+  final inner = Size(size.width - 2 * pad, size.height - 2 * pad - markH);
   final family = look.font.family;
 
   TextPainter text(String s, double sp, Color c, {double h = 1.25}) =>
@@ -145,7 +149,7 @@ Future<List<int>> renderWidgetPng({
         final b = text(message, sp, ink);
         final l = withLabel
             ? text(
-                'from $name',
+                footer ?? 'from $name',
                 math.min(15 * look.textScale, sp * 0.62),
                 soft,
                 h: 1.2,
@@ -164,6 +168,27 @@ Future<List<int>> renderWidgetPng({
     final top = pad + ((inner.height - used) / 2).clamp(0, double.infinity);
     body.paint(canvas, Offset(pad, top));
     label?.paint(canvas, Offset(pad, top + body.height + gap));
+  }
+
+  if (watermark && !paperOnly) {
+    final mark = TextPainter(
+      text: TextSpan(
+        text: 'Made with Verba Amicorum',
+        style: TextStyle(
+          fontFamily: family,
+          fontSize: 11 * density,
+          color: softInk(ink).withValues(alpha: 0.7),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: inner.width);
+    mark.paint(
+      canvas,
+      Offset(
+        size.width - pad - mark.width,
+        size.height - pad * 0.7 - mark.height,
+      ),
+    );
   }
 
   if (look.grayscale) canvas.restore();

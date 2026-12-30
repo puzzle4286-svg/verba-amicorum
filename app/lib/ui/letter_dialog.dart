@@ -9,7 +9,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/controller.dart';
 import '../core/widget_sync.dart';
-import '../theme/letter_style.dart';
 import 'common.dart';
 import 'today_screen.dart' show authorOf;
 
@@ -25,11 +24,22 @@ Future<void> showLetterDialog(
   builder: (_) => _LetterDialog(controller: c, letter: letter),
 );
 
-class _LetterDialog extends StatelessWidget {
+class _LetterDialog extends StatefulWidget {
   const _LetterDialog({required this.controller, required this.letter});
 
   final AppController controller;
   final Letter letter;
+
+  @override
+  State<_LetterDialog> createState() => _LetterDialogState();
+}
+
+class _LetterDialogState extends State<_LetterDialog> {
+  AppController get controller => widget.controller;
+  Letter get letter => widget.letter;
+
+  /// What is shown is the picture itself, so the preview is exactly what gets copied.
+  late final Future<List<int>> _png = _render();
 
   String get _message =>
       letter.content?.message ?? "This letter couldn't be decrypted.";
@@ -40,7 +50,7 @@ class _LetterDialog extends StatelessWidget {
   }
 
   /// The same size for every letter: the text is made as large as fits.
-  Future<File> _picture() async {
+  Future<List<int>> _render() async {
     final s = controller.settings;
     final look = WidgetLook(
       font: s.letterFont,
@@ -53,14 +63,23 @@ class _LetterDialog extends StatelessWidget {
       ink: s.inkColor,
       grayscale: s.style.colourless,
     );
-    final png = await renderWidgetPng(
+    final date = letter.openedAt == null
+        ? ''
+        : ' · ${dayLabel(letter.openedAt!)}';
+    return renderWidgetPng(
       look: look,
       message: _message,
       name: authorOf(letter),
+      footer: 'from ${authorOf(letter)}$date',
+      watermark: true,
       width: _pictureWidth,
       height: _pictureHeight,
       density: 3,
     );
+  }
+
+  Future<File> _picture() async {
+    final png = await _png;
     final dir = await getTemporaryDirectory();
     final f = File('${dir.path}/letter.png');
     await f.writeAsBytes(png, flush: true);
@@ -103,9 +122,6 @@ class _LetterDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final s = controller.settings;
-    final ink = s.inkColor;
-    final font = s.letterFont.family;
     final phone = Platform.isAndroid || Platform.isIOS;
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
@@ -116,38 +132,17 @@ class _LetterDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Flexible(
-              child: StyledSurface(
-                bg: s.letterBg,
-                custom: s.letterCustomBg,
-                radius: 18,
-                padding: const EdgeInsets.fromLTRB(24, 22, 24, 20),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SelectableText(
-                        _message,
-                        style: TextStyle(
-                          fontFamily: font,
-                          fontSize: 26,
-                          height: 1.3,
-                          color: ink,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'from ${authorOf(letter)}'
-                        '${letter.openedAt == null ? '' : ' · ${dayLabel(letter.openedAt!)}'}',
-                        style: TextStyle(
-                          fontFamily: font,
-                          fontSize: 15,
-                          color: softInk(ink),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            AspectRatio(
+              aspectRatio: _pictureWidth / _pictureHeight,
+              child: FutureBuilder<List<int>>(
+                future: _png,
+                builder: (context, snap) => snap.hasData
+                    ? Image.memory(
+                        Uint8List.fromList(snap.data!),
+                        fit: BoxFit.fill,
+                        filterQuality: FilterQuality.medium,
+                      )
+                    : const Center(child: CircularProgressIndicator()),
               ),
             ),
             const SizedBox(height: 12),
