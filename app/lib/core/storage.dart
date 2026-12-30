@@ -118,6 +118,9 @@ class AppSettings {
     this.widgetLightText = true,
     this.widgetTextSize = WidgetTextSize.medium,
     this.widgetShowName = true,
+    this.customBgs = const [],
+    this.letterCustom,
+    this.widgetCustom,
   });
 
   factory AppSettings.fromJson(Map<String, dynamic>? j) {
@@ -151,6 +154,12 @@ class AppSettings {
         WidgetTextSize.medium,
       ),
       widgetShowName: j?['widgetShowName'] as bool? ?? true,
+      customBgs: [
+        for (final b in (j?['customBgs'] as List<dynamic>? ?? const []))
+          CustomBg.fromJson(b as Map<String, dynamic>),
+      ],
+      letterCustom: j?['letterCustom'] as String?,
+      widgetCustom: j?['widgetCustom'] as String?,
     );
   }
 
@@ -161,8 +170,26 @@ class AppSettings {
   final LetterBg letterBg;
   final LetterInk letterInk;
 
+  /// Backgrounds the user uploaded. Their pictures are only on this device.
+  final List<CustomBg> customBgs;
+
+  /// The id of the custom background in use for letters / the widget, if one is chosen.
+  final String? letterCustom;
+  final String? widgetCustom;
+
+  CustomBg? _custom(String? id) {
+    for (final b in customBgs) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  /// The custom background the letters use, or null for [letterBg].
+  CustomBg? get letterCustomBg => _custom(letterCustom);
+
   /// The colour letter text is drawn in.
-  Color get inkColor => letterInk.on(letterBg, Color(accent.seed));
+  Color get inkColor =>
+      letterInk.on(letterBg, Color(accent.seed), custom: letterCustomBg);
 
   /// Home screen widget (Android). Font and background follow the letters unless [widgetSameLook] is off.
   final bool widgetSameLook;
@@ -180,9 +207,16 @@ class AppSettings {
       widgetSameLook ? letterFont : widgetFont;
 
   /// Text colour on the widget's paper.
-  Color get effectiveWidgetInk =>
-      widgetSameLook ? inkColor : widgetInk.on(widgetBg, Color(accent.seed));
+  Color get effectiveWidgetInk => widgetSameLook
+      ? inkColor
+      : widgetInk.on(
+          widgetBg,
+          Color(accent.seed),
+          custom: _custom(widgetCustom),
+        );
   LetterBg get effectiveWidgetBg => widgetSameLook ? letterBg : widgetBg;
+  CustomBg? get effectiveWidgetCustom =>
+      widgetSameLook ? letterCustomBg : _custom(widgetCustom);
 
   AppSettings copyWith({
     AppearanceMode? appearance,
@@ -199,6 +233,9 @@ class AppSettings {
     bool? widgetLightText,
     WidgetTextSize? widgetTextSize,
     bool? widgetShowName,
+    List<CustomBg>? customBgs,
+    String? letterCustom,
+    String? widgetCustom,
   }) => AppSettings(
     appearance: appearance ?? this.appearance,
     accent: accent ?? this.accent,
@@ -214,12 +251,25 @@ class AppSettings {
     widgetLightText: widgetLightText ?? this.widgetLightText,
     widgetTextSize: widgetTextSize ?? this.widgetTextSize,
     widgetShowName: widgetShowName ?? this.widgetShowName,
+    customBgs: customBgs ?? this.customBgs,
+    // null keeps the choice; '' clears it (back to a built-in background).
+    letterCustom: letterCustom == null
+        ? this.letterCustom
+        : (letterCustom.isEmpty ? null : letterCustom),
+    widgetCustom: widgetCustom == null
+        ? this.widgetCustom
+        : (widgetCustom.isEmpty ? null : widgetCustom),
   );
 
   /// What the sending website shows: appearance, accent, letter font and background.
   /// Compared with what the server was last told, to know when to send it again.
   String get siteLook =>
-      '${appearance.name}|${accent.name}|${letterFont.name}|${letterBg.name}|${letterInk.name}';
+      '${appearance.name}|${accent.name}|${letterFont.name}|$siteBg|${letterInk.name}';
+
+  /// The website never shows an uploaded picture: with one chosen it gets the default paper.
+  String get siteBg => letterCustomBg == null
+      ? letterBg.name
+      : const AppSettings().letterBg.name;
 
   Map<String, dynamic> toJson() => {
     'appearance': appearance.name,
@@ -236,6 +286,9 @@ class AppSettings {
     'widgetLightText': widgetLightText,
     'widgetTextSize': widgetTextSize.name,
     'widgetShowName': widgetShowName,
+    'customBgs': [for (final b in customBgs) b.toJson()],
+    'letterCustom': letterCustom,
+    'widgetCustom': widgetCustom,
   };
 }
 
@@ -261,6 +314,11 @@ class StoredData {
 abstract class Storage {
   Future<StoredData> load();
   Future<void> save(StoredData data);
+
+  /// The picture (PNG) of a custom background. Kept on this device only.
+  Future<List<int>?> loadBgImage(String id);
+  Future<void> saveBgImage(String id, List<int> png);
+  Future<void> deleteBgImage(String id);
 }
 
 class MemoryStorage implements Storage {
@@ -273,6 +331,17 @@ class MemoryStorage implements Storage {
 
   @override
   Future<void> save(StoredData d) async => data = d;
+
+  final Map<String, List<int>> images = {};
+
+  @override
+  Future<List<int>?> loadBgImage(String id) async => images[id];
+
+  @override
+  Future<void> saveBgImage(String id, List<int> png) async => images[id] = png;
+
+  @override
+  Future<void> deleteBgImage(String id) async => images.remove(id);
 }
 
 /// A JSON file in the app's support folder, readable only by the user.
@@ -285,6 +354,39 @@ class FileStorage implements Storage {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     return File('${dir.path}/$fileName');
+  }
+
+  Future<File> _image(String id) async {
+    final dir = await getApplicationSupportDirectory();
+    final safe = id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+    return File('${dir.path}/backgrounds/$safe.png');
+  }
+
+  @override
+  Future<List<int>?> loadBgImage(String id) async {
+    try {
+      final f = await _image(id);
+      return await f.exists() ? await f.readAsBytes() : null;
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveBgImage(String id, List<int> png) async {
+    final f = await _image(id);
+    await f.parent.create(recursive: true);
+    await f.writeAsBytes(png, flush: true);
+  }
+
+  @override
+  Future<void> deleteBgImage(String id) async {
+    try {
+      final f = await _image(id);
+      if (await f.exists()) await f.delete();
+    } on Object {
+      // Already gone.
+    }
   }
 
   @override

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Linux app and adds a launcher (app menu + Desktop) you can start with a click.
+# Builds the Linux app and adds a launcher to the app menu you can start with a click.
 #   scripts/install-linux.sh dev                 # "Verba Amicorum Dev": offline demo mailbox, sample letters,
 #                                                # its own data file. Never touches real data.
 #   scripts/install-linux.sh release [server]    # "Verba Amicorum": the real app, defaults to the live server
@@ -42,9 +42,4 @@ Categories=Network;
 DEOF
 chmod +x "$DESKTOP"
 
-if [ -d "$HOME/Desktop" ]; then
-  cp "$DESKTOP" "$HOME/Desktop/$NAME.desktop"
-  chmod +x "$HOME/Desktop/$NAME.desktop"
-  gio set "$HOME/Desktop/$NAME.desktop" metadata::trusted true 2>/dev/null || true
-fi
 echo "Installed $NAME."

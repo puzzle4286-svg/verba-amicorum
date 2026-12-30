@@ -7,7 +7,9 @@ import 'package:verba_amicorum/core/crypto.dart';
 import 'package:verba_amicorum/core/storage.dart';
 
 /// A letter made by the website's code for [vectorAccount]'s key (see tools/gen-test-vector.mjs).
-final vector = jsonDecode(File('test/fixtures/vector.json').readAsStringSync()) as Map<String, dynamic>;
+final vector =
+    jsonDecode(File('test/fixtures/vector.json').readAsStringSync())
+        as Map<String, dynamic>;
 
 const goodInvite = 'GOOD-CODE-0001';
 
@@ -15,12 +17,15 @@ Future<Account> vectorAccount() async => Account(
   serverUrl: 'https://verba-amicorum.test',
   id: 'abcdefghjkmn',
   token: 'secret-token',
-  keys: await LetterCrypto.fromPrivateKey(b64Decode(vector['privateKey'] as String)),
+  keys: await LetterCrypto.fromPrivateKey(
+    b64Decode(vector['privateKey'] as String),
+  ),
 );
 
 /// A tiny in-memory stand-in for the Worker.
 class FakeServer {
-  FakeServer({DateTime Function()? clock, int letters = 1}) : _clock = clock ?? DateTime.now {
+  FakeServer({DateTime Function()? clock, int letters = 1})
+    : _clock = clock ?? DateTime.now {
     addLetters(letters);
   }
 
@@ -63,7 +68,9 @@ class FakeServer {
   }
 
   static int _day(DateTime t) =>
-      ((t.millisecondsSinceEpoch + t.timeZoneOffset.inMilliseconds) / Duration.millisecondsPerDay).floor();
+      ((t.millisecondsSinceEpoch + t.timeZoneOffset.inMilliseconds) /
+              Duration.millisecondsPerDay)
+          .floor();
 
   Map<String, dynamic> get _status => {
     'id': linkId,
@@ -79,7 +86,10 @@ class FakeServer {
     (int, Object) fail(int status, String code) => (status, {'error': code});
     final (status, body) = switch ((req.method, req.url.path)) {
       ('POST', '/api/mailboxes') => _register(req),
-      _ when auth != 'Bearer secret-token' || removed => fail(401, 'unauthorized'),
+      _ when auth != 'Bearer secret-token' || removed => fail(
+        401,
+        'unauthorized',
+      ),
       ('GET', '/api/me') => ok(_status),
       ('GET', '/api/me/letters') => ok({'letters': letters}),
       ('POST', '/api/me/opened') => _opened(req),
@@ -103,12 +113,18 @@ class FakeServer {
       }(),
       _ => fail(404, 'not_found'),
     };
-    return http.Response(jsonEncode(body), status, headers: {'content-type': 'application/json'});
+    return http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json'},
+    );
   });
 
   (int, Object) _register(http.Request req) {
     final code = (jsonDecode(req.body) as Map)['inviteCode'];
-    if (code != goodInvite || inviteUsed) return (403, {'error': 'bad_invite_code'});
+    if (code != goodInvite || inviteUsed) {
+      return (403, {'error': 'bad_invite_code'});
+    }
     inviteUsed = true;
     return (201, {'id': linkId, 'token': 'secret-token'});
   }
@@ -117,7 +133,9 @@ class FakeServer {
     if (failOpened) return (500, {'error': 'server_error'});
     final ids = ((jsonDecode(req.body) as Map)['ids'] as List).cast<int>();
     for (final l in letters) {
-      if (ids.contains(l['id']) && l['openedAt'] == null) l['openedAt'] = _clock().millisecondsSinceEpoch;
+      if (ids.contains(l['id']) && l['openedAt'] == null) {
+        l['openedAt'] = _clock().millisecondsSinceEpoch;
+      }
     }
     return (200, {'ok': true});
   }

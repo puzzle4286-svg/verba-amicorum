@@ -1,6 +1,10 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
+import 'app_theme.dart';
 
 /// Fonts for letter text. Bundled in assets/fonts so they look the same everywhere.
 enum LetterFont {
@@ -28,9 +32,9 @@ enum LetterInk {
   const LetterInk(this.label);
   final String label;
 
-  /// The text colour on [bg]. [accent] is the app's accent colour.
-  Color on(LetterBg bg, Color accent) => switch (this) {
-    LetterInk.auto => bg.ink,
+  /// The text colour on [bg], or on [custom] when that is set. [accent] is the app's accent colour.
+  Color on(LetterBg bg, Color accent, {CustomBg? custom}) => switch (this) {
+    LetterInk.auto => custom?.ink ?? bg.ink,
     LetterInk.light => const Color(0xFFFAF6EC),
     LetterInk.dark => const Color(0xFF1E1A14),
     LetterInk.accent => accent,
@@ -73,41 +77,158 @@ enum LetterBg {
   Color get inkSoft => ink.withValues(alpha: 0.72);
 }
 
-/// A rounded surface drawn in a [LetterBg] style.
+/// A background the user uploaded. The picture is kept on this device only (see [BgImages]);
+/// this is just its name and the text colour that reads well on it.
+@immutable
+class CustomBg {
+  const CustomBg({required this.id, required this.name, required this.light});
+
+  factory CustomBg.fromJson(Map<String, dynamic> j) => CustomBg(
+    id: j['id'] as String,
+    name: j['name'] as String? ?? 'Custom',
+    light: j['light'] as bool? ?? false,
+  );
+
+  final String id;
+  final String name;
+
+  /// The picture is dark, so the text on it is light.
+  final bool light;
+
+  Color get ink => light ? const Color(0xFFF7F4EC) : const Color(0xFF1E1A14);
+
+  CustomBg copyWith({String? name}) =>
+      CustomBg(id: id, name: name ?? this.name, light: light);
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'light': light};
+
+  @override
+  bool operator ==(Object other) =>
+      other is CustomBg &&
+      other.id == id &&
+      other.name == name &&
+      other.light == light;
+
+  @override
+  int get hashCode => Object.hash(id, name, light);
+}
+
+/// The decoded pictures of the custom backgrounds, by id.
+class BgImages {
+  BgImages._();
+
+  /// The shape every custom picture is cropped to (width / height): a letter card is wider than
+  /// tall, and anything else is cropped to fit by the painter.
+  static const double ratio = 3 / 2;
+  static const int width = 1200;
+  static final Map<String, ui.Image> _images = {};
+
+  static ui.Image? of(String id) => _images[id];
+
+  static Future<void> put(String id, List<int> png) async {
+    final codec = await ui.instantiateImageCodec(Uint8List.fromList(png));
+    final frame = await codec.getNextFrame();
+    _images.remove(id)?.dispose();
+    _images[id] = frame.image;
+  }
+
+  static void drop(String id) => _images.remove(id)?.dispose();
+
+  /// True when the picture is mostly dark, so light text reads better on it.
+  static Future<bool> isDark(ui.Image image) async {
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (data == null) return false;
+    var sum = 0.0, n = 0;
+    final step = math.max(1, data.lengthInBytes ~/ 4 ~/ 4000);
+    for (var i = 0; i + 3 < data.lengthInBytes; i += 4 * step) {
+      sum +=
+          0.299 * data.getUint8(i) +
+          0.587 * data.getUint8(i + 1) +
+          0.114 * data.getUint8(i + 2);
+      n++;
+    }
+    return n > 0 && sum / n < 140;
+  }
+}
+
+/// A rounded surface drawn in a [LetterBg] style, or on a [custom] picture.
 class StyledSurface extends StatelessWidget {
   const StyledSurface({
     super.key,
     required this.bg,
     required this.child,
+    this.custom,
     this.radius = 14,
     this.padding = EdgeInsets.zero,
+    this.glow = true,
   });
 
+  /// With the Neon style, glow around the surface in the accent colour.
+  final bool glow;
+
   final LetterBg bg;
+
+  /// When set, this uploaded picture is drawn instead of [bg].
+  final CustomBg? custom;
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
+    final paper = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: CustomPaint(
-        painter: _BgPainter(bg),
+        painter: _BgPainter(bg, custom),
         child: Padding(padding: padding, child: child),
       ),
+    );
+    if (!glow || !Neon.of(context)) return paper;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: Neon.boxGlowFor(
+          Theme.of(context).colorScheme.primary,
+          strength: 0.5,
+        ),
+      ),
+      child: paper,
     );
   }
 }
 
 class _BgPainter extends CustomPainter {
-  _BgPainter(this.bg);
+  _BgPainter(this.bg, [this.custom]);
 
   final LetterBg bg;
+  final CustomBg? custom;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
+    final pic = custom == null ? null : BgImages.of(custom!.id);
+    if (custom != null) {
+      if (pic != null) {
+        // Cover: fills the surface, cropping the sides that do not fit.
+        final src = Size(pic.width.toDouble(), pic.height.toDouble());
+        final k = math.max(size.width / src.width, size.height / src.height);
+        final crop = Size(size.width / k, size.height / k);
+        canvas.drawImageRect(
+          pic,
+          Rect.fromLTWH(
+            (src.width - crop.width) / 2,
+            (src.height - crop.height) / 2,
+            crop.width,
+            crop.height,
+          ),
+          rect,
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+      } else {
+        canvas.drawRect(rect, Paint()..color = const Color(0xFF3A4048));
+      }
+      return;
+    }
     canvas.drawRect(
       rect,
       Paint()
@@ -234,7 +355,7 @@ class _BgPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BgPainter old) => old.bg != bg;
+  bool shouldRepaint(_BgPainter old) => old.bg != bg || old.custom != custom;
 }
 
 /// A selectable pill: [bg] behind [label] drawn in [font]. Highlighted when [selected].
@@ -248,7 +369,17 @@ class StylePill extends StatelessWidget {
     this.fontFamily,
     this.width = 160,
     this.neutral = false,
+    this.custom,
+    this.onLongPress,
+    this.icon,
   });
+
+  /// Draws an uploaded picture instead of [bg].
+  final CustomBg? custom;
+  final VoidCallback? onLongPress;
+
+  /// Shown in place of the check mark's slot, before the label (the "+ Upload" pill).
+  final IconData? icon;
 
   final String label;
 
@@ -272,6 +403,7 @@ class StylePill extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Container(
           padding: const EdgeInsets.all(2.5),
           decoration: BoxDecoration(
@@ -281,6 +413,9 @@ class StylePill extends StatelessWidget {
               color: selected ? scheme.primary : Colors.transparent,
               width: 2,
             ),
+            boxShadow: selected
+                ? Neon.boxGlow(context, scheme.primary, strength: 0.6)
+                : null,
           ),
           child: SizedBox(
             width: width,
@@ -293,8 +428,13 @@ class StylePill extends StatelessWidget {
                     Icon(
                       Icons.check,
                       size: 16,
-                      color: neutral ? scheme.onSurface : bg.ink,
+                      color: neutral
+                          ? scheme.onSurface
+                          : (custom?.ink ?? bg.ink),
                     ),
+                    const SizedBox(width: 6),
+                  ] else if (icon != null) ...[
+                    Icon(icon, size: 16, color: scheme.onSurface),
                     const SizedBox(width: 6),
                   ],
                   Flexible(
@@ -305,7 +445,9 @@ class StylePill extends StatelessWidget {
                       style: TextStyle(
                         fontFamily: fontFamily,
                         fontSize: 16,
-                        color: neutral ? scheme.onSurface : bg.ink,
+                        color: neutral
+                            ? scheme.onSurface
+                            : (custom?.ink ?? bg.ink),
                         height: 1.2,
                       ),
                     ),
@@ -322,7 +464,14 @@ class StylePill extends StatelessWidget {
   Widget _surface(ColorScheme scheme, Widget child) {
     const pad = EdgeInsets.symmetric(horizontal: 14, vertical: 9);
     if (!neutral) {
-      return StyledSurface(bg: bg, radius: 999, padding: pad, child: child);
+      return StyledSurface(
+        bg: bg,
+        custom: custom,
+        radius: 999,
+        glow: false,
+        padding: pad,
+        child: child,
+      );
     }
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -335,5 +484,5 @@ class StylePill extends StatelessWidget {
 }
 
 /// Draws [bg] onto a canvas without any widget, for the home screen widget's picture.
-void paintLetterBg(Canvas canvas, Size size, LetterBg bg) =>
-    _BgPainter(bg).paint(canvas, size);
+void paintLetterBg(Canvas canvas, Size size, LetterBg bg, {CustomBg? custom}) =>
+    _BgPainter(bg, custom).paint(canvas, size);

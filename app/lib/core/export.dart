@@ -48,7 +48,7 @@ String buildExportCsv({
       'accent': settings.accent.name,
       'style': settings.style.name,
       'letter_font': settings.letterFont.name,
-      'letter_background': settings.letterBg.name,
+      'letter_background': settings.siteBg,
     }.entries)
       _row(['setting', '', '', '', '', '', e.key, e.value]),
     for (final l in letters.where((l) => l.opened))

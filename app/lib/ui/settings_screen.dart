@@ -9,6 +9,7 @@ import '../core/version.dart';
 import '../theme/app_theme.dart';
 import '../theme/letter_style.dart';
 import 'common.dart';
+import 'custom_bg.dart';
 import 'expandable_wrap.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -259,17 +260,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: scheme.onSurfaceVariant,
               ),
               itemExtent: 172,
-              selectedIndex: LetterBg.values.indexOf(s.letterBg),
-              children: [
-                for (final b in LetterBg.values)
-                  StylePill(
-                    label: b.label,
-                    fontFamily: LetterFont.lato.family,
-                    bg: b,
-                    selected: b == s.letterBg,
-                    onTap: () => c.updateSettings(s.copyWith(letterBg: b)),
-                  ),
-              ],
+              selectedIndex: backgroundIndex(c, s.letterBg, s.letterCustom),
+              children: backgroundPills(
+                context: context,
+                c: c,
+                builtin: s.letterBg,
+                custom: s.letterCustom,
+                forWidget: false,
+                onBuiltin: (b) =>
+                    c.updateSettings(s.copyWith(letterBg: b, letterCustom: '')),
+                onCustom: (b) =>
+                    c.updateSettings(s.copyWith(letterCustom: b.id)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'Hold your own background to rename or delete it. $customBgNotice',
+                style: muted,
+              ),
             ),
             const SizedBox(height: 16),
             const SettingsSubheading('Font color'),
@@ -331,17 +340,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     color: scheme.onSurfaceVariant,
                   ),
                   itemExtent: 172,
-                  selectedIndex: LetterBg.values.indexOf(s.widgetBg),
-                  children: [
-                    for (final b in LetterBg.values)
-                      StylePill(
-                        label: b.label,
-                        fontFamily: LetterFont.lato.family,
-                        bg: b,
-                        selected: b == s.widgetBg,
-                        onTap: () => c.updateSettings(s.copyWith(widgetBg: b)),
-                      ),
-                  ],
+                  selectedIndex: backgroundIndex(c, s.widgetBg, s.widgetCustom),
+                  children: backgroundPills(
+                    context: context,
+                    c: c,
+                    builtin: s.widgetBg,
+                    custom: s.widgetCustom,
+                    forWidget: true,
+                    onBuiltin: (b) => c.updateSettings(
+                      s.copyWith(widgetBg: b, widgetCustom: ''),
+                    ),
+                    onCustom: (b) =>
+                        c.updateSettings(s.copyWith(widgetCustom: b.id)),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 const SettingsSubheading('Widget font color'),
@@ -418,6 +429,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               trailing: const Icon(Icons.chevron_right),
               enabled: !c.busy,
               onTap: _newLink,
+            ),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.priority_high),
+              title: Text('Unused mailboxes are deleted'),
+              subtitle: Text(
+                'A mailbox that is not opened for 6 months is deleted.',
+              ),
             ),
             const SizedBox(height: 16),
             const SettingsHeading('Backup and data'),
@@ -509,9 +528,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.info_outline),
               title: const Text('Verba Amicorum'),
-              subtitle: const Text(
-                'Version $appVersion\nA mailbox that is not opened for 6 months is deleted.',
-              ),
+              subtitle: const Text('Version $appVersion'),
             ),
           ],
         );
@@ -559,6 +576,7 @@ class _AccentSwatch extends StatelessWidget {
                   border: selected
                       ? Border.all(color: theme.colorScheme.onSurface, width: 3)
                       : null,
+                  boxShadow: Neon.boxGlow(context, c, strength: 0.7),
                 ),
                 child: selected ? Icon(Icons.check, color: onColor(c)) : null,
               ),

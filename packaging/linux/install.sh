@@ -94,10 +94,5 @@ DESK
 chmod +x "$MENU"
 ln -sfn "$DEST/verba-amicorum" "$BIN/verba-amicorum"
 
-if [ -d "$HOME/Desktop" ]; then
-  cp "$MENU" "$DESKTOP"
-  chmod +x "$DESKTOP"
-  gio set "$DESKTOP" metadata::trusted true 2>/dev/null || true
-fi
 
 echo "Verba Amicorum is installed. Open it from your apps menu."

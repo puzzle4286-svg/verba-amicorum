@@ -73,6 +73,7 @@ class AppController extends ChangeNotifier {
     settings = data.settings;
     _sentLook = data.sentLook;
     letters = _sorted(data.letters);
+    await _loadBgImages();
     notifyListeners();
     if (!fetch) return;
     final u = updater;
@@ -99,7 +100,7 @@ class AppController extends ChangeNotifier {
         appearance: settings.appearance.name,
         accent: settings.accent.name,
         font: settings.letterFont.name,
-        bg: settings.letterBg.name,
+        bg: settings.siteBg,
         ink: settings.letterInk.name,
       );
       _sentLook = look;
@@ -520,6 +521,70 @@ class AppController extends ChangeNotifier {
     await _persist();
     status = await _api.status();
   });
+
+  Future<void> _loadBgImages() async {
+    for (final b in settings.customBgs) {
+      try {
+        final png = await _storage.loadBgImage(b.id);
+        if (png != null) await BgImages.put(b.id, png);
+      } on Object {
+        // A picture that cannot be read is drawn as plain slate.
+      }
+    }
+  }
+
+  /// Adds an uploaded background (a cropped PNG) and uses it for the letters, or for the widget
+  /// when [forWidget]. The picture stays on this device; the website never gets it.
+  Future<void> addCustomBg(
+    String name,
+    List<int> png, {
+    required bool light,
+    bool forWidget = false,
+  }) async {
+    final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    await _storage.saveBgImage(id, png);
+    await BgImages.put(id, png);
+    final bg = CustomBg(
+      id: id,
+      name: name.trim().isEmpty ? 'Custom' : name.trim(),
+      light: light,
+    );
+    await updateSettings(
+      settings.copyWith(
+        customBgs: [...settings.customBgs, bg],
+        letterCustom: forWidget ? null : id,
+        widgetCustom: forWidget ? id : null,
+      ),
+    );
+  }
+
+  Future<void> renameCustomBg(String id, String name) async {
+    final n = name.trim();
+    if (n.isEmpty) return;
+    await updateSettings(
+      settings.copyWith(
+        customBgs: [
+          for (final b in settings.customBgs)
+            b.id == id ? b.copyWith(name: n) : b,
+        ],
+      ),
+    );
+  }
+
+  Future<void> deleteCustomBg(String id) async {
+    await updateSettings(
+      settings.copyWith(
+        customBgs: [
+          for (final b in settings.customBgs)
+            if (b.id != id) b,
+        ],
+        letterCustom: settings.letterCustom == id ? '' : null,
+        widgetCustom: settings.widgetCustom == id ? '' : null,
+      ),
+    );
+    BgImages.drop(id);
+    await _storage.deleteBgImage(id);
+  }
 
   Future<void> updateSettings(AppSettings s) async {
     settings = s;

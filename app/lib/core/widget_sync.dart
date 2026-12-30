@@ -28,6 +28,7 @@ class WidgetLook {
   const WidgetLook({
     required this.font,
     required this.bg,
+    required this.custom,
     required this.transparent,
     required this.lightText,
     required this.textScale,
@@ -39,6 +40,7 @@ class WidgetLook {
   factory WidgetLook.of(AppSettings s) => WidgetLook(
     font: s.effectiveWidgetFont,
     bg: s.effectiveWidgetBg,
+    custom: s.effectiveWidgetCustom,
     transparent: s.widgetTransparent,
     lightText: s.widgetLightText,
     textScale: s.widgetTextSize.scale,
@@ -49,6 +51,7 @@ class WidgetLook {
 
   final LetterFont font;
   final LetterBg bg;
+  final CustomBg? custom;
   final bool transparent;
   final bool lightText;
   final double textScale;
@@ -92,6 +95,7 @@ Future<List<int>> renderWidgetPng({
       canvas,
       Size(size.width / density, size.height / density),
       look.bg,
+      custom: look.custom,
     );
     canvas.restore();
   }
@@ -165,39 +169,32 @@ Future<List<int>> renderWidgetPng({
   return data!.buffer.asUint8List();
 }
 
-/// Pushes the current look and today's letter to the home screen widget. Android only.
+/// Pushes the current look and today's letter to the home screen widgets. Android only. Every
+/// widget on the home screen has its own size, so each gets a picture drawn for it.
 Future<void> pushWidget(AppController c) async {
   if (!Platform.isAndroid || c.account == null) return;
   try {
     final dir = await getApplicationSupportDirectory();
-    final w = (await HomeWidget.getWidgetData<int>('widgetW') ?? 250).clamp(
-      80,
-      800,
-    );
-    final h = (await HomeWidget.getWidgetData<int>('widgetH') ?? 150).clamp(
-      60,
-      800,
-    );
-    // Enough pixels to look sharp, few enough to stay inside what a widget may carry.
-    var density = 2.6;
-    while (w * density * h * density > 1100000) {
-      density -= 0.2;
-    }
-    final px = (w * density).round(), py = (h * density).round();
     final look = WidgetLook.of(c.settings);
     final letter = c.today;
     final today = letter == null
         ? null
         : (letter.content?.message ?? "This letter couldn't be decrypted.");
     final name = letter == null ? '' : _author(letter);
+    final day = dayIndexOf(DateTime.now());
 
-    Future<String> save(String file, String? message) async {
+    Future<String> save(String file, String? message, int w, int h) async {
+      // Enough pixels to look sharp, few enough to stay inside what a widget may carry.
+      var density = 2.6;
+      while (w * density * h * density > 1100000) {
+        density -= 0.2;
+      }
       final png = await renderWidgetPng(
         look: look,
         message: message,
         name: name,
-        width: px,
-        height: py,
+        width: (w * density).round(),
+        height: (h * density).round(),
         density: density,
       );
       final f = File('${dir.path}/$file');
@@ -205,14 +202,35 @@ Future<void> pushWidget(AppController c) async {
       return f.path;
     }
 
-    final empty = await save('widget-empty.png', null);
-    final day = dayIndexOf(DateTime.now());
-    // With no letter today the widget just shows the empty picture for today.
-    final shown = today == null
-        ? empty
-        : await save('widget-letter.png', today);
-    await HomeWidget.saveWidgetData<String>('emptyImage', empty);
-    await HomeWidget.saveWidgetData<String>('letterImage', shown);
+    Future<void> draw(String suffix, int w, int h, [String? size]) async {
+      final empty = await save('widget-empty$suffix.png', null, w, h);
+      // With no letter today the widget just shows the empty picture for today.
+      final shown = today == null
+          ? empty
+          : await save('widget-letter$suffix.png', today, w, h);
+      // Resized again while drawing: a newer redraw is on its way, and this one is stale.
+      if (size != null &&
+          await HomeWidget.getWidgetData<String>('size$suffix') != size) {
+        return;
+      }
+      await HomeWidget.saveWidgetData<String>('emptyImage$suffix', empty);
+      await HomeWidget.saveWidgetData<String>('letterImage$suffix', shown);
+    }
+
+    final ids = ((await HomeWidget.getWidgetData<String>('widgetIds')) ?? '')
+        .split(',')
+        .where((e) => e.isNotEmpty);
+    for (final id in ids) {
+      final size = await HomeWidget.getWidgetData<String>('size_$id');
+      final wh = size?.split(',').map(int.tryParse).toList();
+      if (wh == null || wh.length != 2 || wh[0] == null || wh[1] == null) {
+        continue;
+      }
+      final w = wh[0]!.clamp(40, 800), h = wh[1]!.clamp(40, 800);
+      await draw('_$id', w, h, size);
+    }
+    // For a widget the native side has not told us about yet.
+    await draw('', 250, 150);
     await HomeWidget.saveWidgetData<int>('letterDay', today == null ? -1 : day);
     await HomeWidget.updateWidget(qualifiedAndroidName: _provider);
   } on Object {
@@ -304,7 +322,7 @@ class WidgetPusher {
     final s = _c.settings;
     final sig =
         '${_c.account?.id}|${l?.id}|${l?.content?.message}|${l?.content?.name}|'
-        '${s.letterInk.name}|${s.widgetInk.name}|${s.widgetSameLook}|${s.style.name}|${WidgetLook.of(s).font.name}|${WidgetLook.of(s).bg.name}|${s.widgetTransparent}|'
+        '${s.letterInk.name}|${s.widgetInk.name}|${s.widgetSameLook}|${s.style.name}|${WidgetLook.of(s).font.name}|${WidgetLook.of(s).bg.name}|${WidgetLook.of(s).custom?.id}|${s.widgetTransparent}|'
         '${s.widgetLightText}|${s.widgetTextSize.name}|${s.widgetShowName}|${dayIndexOf(DateTime.now())}';
     if (sig == _last) return;
     _last = sig;

@@ -23,7 +23,7 @@ class LetterWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) {
-            saveSize(context, manager.getAppWidgetOptions(id))
+            saveSize(context, id, manager.getAppWidgetOptions(id))
             render(context, manager, id)
         }
         armMidnight(context)
@@ -32,13 +32,21 @@ class LetterWidgetProvider : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(
         context: Context, manager: AppWidgetManager, id: Int, options: android.os.Bundle
     ) {
-        saveSize(context, options)
+        saveSize(context, id, options)
         render(context, manager, id)
         // The app draws the picture, so ask it to draw again at the new size.
         HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("verba://redraw")).send()
     }
 
     override fun onEnabled(context: Context) = armMidnight(context)
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val p = prefs(context)
+        val left = p.getString("widgetIds", "")!!.split(",").filter { it.isNotEmpty() && it.toInt() !in ids }
+        val e = p.edit().putString("widgetIds", left.joinToString(","))
+        for (id in ids) e.remove("size_$id").remove("letterImage_$id").remove("emptyImage_$id")
+        e.apply()
+    }
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
@@ -52,11 +60,24 @@ class LetterWidgetProvider : AppWidgetProvider() {
     private fun prefs(context: Context) =
         context.getSharedPreferences("HomeWidgetPreferences", Context.MODE_PRIVATE)
 
-    /** The app reads these to draw the picture at the right size. */
-    private fun saveSize(context: Context, options: android.os.Bundle) {
-        val w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-        val h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-        if (w > 0 && h > 0) prefs(context).edit().putInt("widgetW", w).putInt("widgetH", h).apply()
+    /**
+     * Every widget has its own size, so the app draws one picture per widget (see widget_sync.dart).
+     * It reads the list of widgets and their sizes from here.
+     */
+    private fun saveSize(context: Context, id: Int, options: android.os.Bundle) {
+        val land = context.resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val w = options.getInt(
+            if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0
+        )
+        val h = options.getInt(
+            if (land) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0
+        )
+        if (w <= 0 || h <= 0) return
+        val p = prefs(context)
+        val ids = p.getString("widgetIds", "")!!.split(",").filter { it.isNotEmpty() }.toMutableSet()
+        ids.add(id.toString())
+        p.edit().putString("size_$id", "$w,$h").putString("widgetIds", ids.joinToString(",")).apply()
     }
 
     private fun render(context: Context, manager: AppWidgetManager, id: Int) {
@@ -64,7 +85,8 @@ class LetterWidgetProvider : AppWidgetProvider() {
         val now = System.currentTimeMillis()
         val today = Math.floorDiv(now + TimeZone.getDefault().getOffset(now), 86_400_000L)
         val showLetter = p.getInt("letterDay", -1).toLong() == today
-        val path = if (showLetter) p.getString("letterImage", null) else p.getString("emptyImage", null)
+        val kind = if (showLetter) "letterImage" else "emptyImage"
+        val path = p.getString("${kind}_$id", null) ?: p.getString(kind, null)
         val bitmap = path?.let { BitmapFactory.decodeFile(it) }
 
         val views = RemoteViews(context.packageName, R.layout.widget_letter)

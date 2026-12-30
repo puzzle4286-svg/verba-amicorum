@@ -106,6 +106,7 @@ class TodayScreen extends StatelessWidget {
                   const SizedBox(height: 16),
                   _PastLetters(
                     bg: c.settings.letterBg,
+                    custom: c.settings.letterCustomBg,
                     font: c.settings.letterFont,
                     ink: c.settings.inkColor,
                     letters: [
@@ -202,6 +203,7 @@ class _Hero extends StatelessWidget {
         children: [
           StyledSurface(
             bg: bg,
+            custom: controller.settings.letterCustomBg,
             padding: const EdgeInsets.fromLTRB(22, 20, 22, 18),
             child: SizedBox(
               width: double.infinity,
@@ -349,12 +351,14 @@ class _PastLetters extends StatelessWidget {
   const _PastLetters({
     required this.letters,
     required this.bg,
+    required this.custom,
     required this.font,
     required this.ink,
   });
 
   final List<Letter> letters;
   final LetterBg bg;
+  final CustomBg? custom;
   final LetterFont font;
   final Color ink;
 
@@ -389,6 +393,7 @@ class _PastLetters extends StatelessWidget {
               height: 74,
               child: StyledSurface(
                 bg: bg,
+                custom: custom,
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: SizedBox(
                   width: double.infinity,
